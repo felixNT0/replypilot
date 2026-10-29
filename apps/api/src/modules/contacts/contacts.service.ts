@@ -1,0 +1,106 @@
+import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { CreateContactDto } from './dto/create-contact.dto';
+import { UpdateContactDto } from './dto/update-contact.dto';
+
+@Injectable()
+export class ContactsService {
+  private readonly logger = new Logger(ContactsService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(businessId: string, userId: string, dto: CreateContactDto) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const contact = await this.prisma.contact.create({
+      data: {
+        businessId,
+        ...dto,
+      },
+    });
+
+    this.logger.log(`Contact created: ${contact.id} for business: ${businessId}`);
+
+    return contact;
+  }
+
+  async findByBusiness(businessId: string, userId: string) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    return this.prisma.contact.findMany({
+      where: { businessId },
+      include: {
+        conversations: {
+          orderBy: { updatedAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+  }
+
+  async findById(contactId: string, businessId: string, userId: string) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const contact = await this.prisma.contact.findFirst({
+      where: {
+        id: contactId,
+        businessId,
+      },
+      include: {
+        conversations: {
+          orderBy: { updatedAt: 'desc' },
+        },
+      },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return contact;
+  }
+
+  async update(contactId: string, businessId: string, userId: string, dto: UpdateContactDto) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const contact = await this.prisma.contact.update({
+      where: { id: contactId },
+      data: dto,
+    });
+
+    this.logger.log(`Contact updated: ${contactId}`);
+
+    return contact;
+  }
+
+  async search(businessId: string, userId: string, query: string) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    return this.prisma.contact.findMany({
+      where: {
+        businessId,
+        OR: [
+          { name: { contains: query, mode: 'insensitive' } },
+          { whatsappNumber: { contains: query } },
+        ],
+      },
+    });
+  }
+
+  private async verifyBusinessAccess(businessId: string, userId: string) {
+    const membership = await this.prisma.businessMember.findUnique({
+      where: {
+        userId_businessId: {
+          userId,
+          businessId,
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('You do not have access to this business');
+    }
+
+    return membership;
+  }
+}

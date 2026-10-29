@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* WhatsApp Light Mode Colors - Updated to match actual WhatsApp */
+  --background: 239 234 226; /* #EFEAE2 - WhatsApp chat background */
+  --foreground: 37 46 50; /* #252E32 - WhatsApp dark text */
+  --card: 255 255 255; /* #FFFFFF */
+  --card-foreground: 37 46 50; /* #252E32 */
+  --popover: 255 255 255; /* #FFFFFF */
+  --popover-foreground: 37 46 50; /* #252E32 */
+  --secondary: 233 237 239; /* #E9EDEF */
+  --secondary-foreground: 37 46 50; /* #252E32 */
+  --muted: 233 237 239; /* #E9EDEF */
+  --muted-foreground: 134 150 160; /* #8696A0 */
+  --accent: 220 242 198; /* #DCF2C6 */
+  --accent-foreground: 37 46 50; /* #252E32 */
+  --destructive: 234 0 56; /* #EA0038 */
+  --destructive-foreground: 255 255 255; /* #FFFFFF */
+  --border: 219 219 219; /* #DBDBDB */
+  --input: 219 219 219; /* #DBDBDB */
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* WhatsApp Dark Mode Colors - Updated to match actual WhatsApp */
+  --background: 11 20 26; /* #0B141A */
+  --foreground: 233 237 239; /* #E9EDEF */
+  --card: 17 27 33; /* #111B21 */
+  --card-foreground: 233 237 239; /* #E9EDEF */
+  --popover: 17 27 33; /* #111B21 */
+  --popover-foreground: 233 237 239; /* #E9EDEF */
+  --secondary: 32 44 51; /* #202C33 */
+  --secondary-foreground: 233 237 239; /* #E9EDEF */
+  --muted: 32 44 51; /* #202C33 */
+  --muted-foreground: 134 150 160; /* #8696A0 */
+  --accent: 42 57 66; /* #2A3942 */
+  --accent-foreground: 233 237 239; /* #E9EDEF */
+  --destructive: 234 0 56; /* #EA0038 */
+  --destructive-foreground: 255 255 255; /* #FFFFFF */
+  --border: 32 44 51; /* #202C33 */
+  --input: 32 44 51; /* #202C33 */
+}
+
+body {
+  background-color: rgb(var(--background));
+  color: rgb(var(--foreground));
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+* {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}

@@ -1,0 +1,287 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  AGENT
+}
+
+enum ConversationMode {
+  AI
+  HUMAN
+}
+
+enum ConversationStatus {
+  OPEN
+  NEEDS_ATTENTION
+  RESOLVED
+}
+
+enum MessageDirection {
+  INCOMING
+  OUTGOING
+}
+
+enum SenderType {
+  CUSTOMER
+  AI
+  HUMAN
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String?
+  lastName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessMembers      BusinessMember[]
+  sentMessages         Message[]
+  assignedConversations Conversation[] @relation("ConversationAssignment")
+
+  @@index([email])
+}
+
+model Business {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  industry    String?
+  address     String?
+  contactInfo String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members            BusinessMember[]
+  contacts           Contact[]
+  conversations      Conversation[]
+  whatsAppAccounts   WhatsAppAccount[]
+  knowledgeSources   KnowledgeSource[]
+  faqs               FAQ[]
+  products           Product[]
+  aiConfigurations   AiConfiguration[]
+
+  @@index([name])
+}
+
+model BusinessMember {
+  id        String    @id @default(cuid())
+  userId    String
+  businessId String
+  role      UserRole  @default(AGENT)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, businessId])
+  @@index([userId])
+  @@index([businessId])
+}
+
+model WhatsAppAccount {
+  id                String  @id @default(cuid())
+  businessId        String
+  phoneNumberId     String  @unique
+  businessAccountId String
+  accessToken       String
+  verifyToken       String
+  appSecret         String
+  apiVersion        String  @default("v20.0")
+  isActive          Boolean @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  phoneNumbers WhatsAppPhoneNumber[]
+
+  @@index([businessId])
+}
+
+model WhatsAppPhoneNumber {
+  id               String  @id @default(cuid())
+  accountId        String
+  phoneNumber      String  @unique
+  displayName      String?
+  isTestNumber     Boolean @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  account WhatsAppAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+model Contact {
+  id             String   @id @default(cuid())
+  businessId     String
+  whatsappNumber String   @unique
+  name           String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@index([businessId])
+  @@index([whatsappNumber])
+}
+
+model Conversation {
+  id                   String           @id @default(cuid())
+  businessId           String
+  contactId            String
+  mode                 ConversationMode @default(AI)
+  status               ConversationStatus @default(OPEN)
+  assignedToId         String?
+  escalationReason     String?
+  lastCustomerMessageAt DateTime?
+  humanTakeoverAt      DateTime?
+  aiResumedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messages   Message[]
+  assignedTo User?     @relation("ConversationAssignment", fields: [assignedToId], references: [id])
+
+  @@index([businessId])
+  @@index([contactId])
+  @@index([assignedToId])
+  @@index([status])
+  @@index([mode])
+}
+
+model Message {
+  id                String          @id @default(cuid())
+  conversationId    String
+  direction         MessageDirection
+  senderType        SenderType
+  content           String
+  status            MessageStatus  @default(PENDING)
+  providerMessageId String?         @unique
+  metadata          Json?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  failureReason     String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  sentById          String?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sentBy        User?       @relation(fields: [sentById], references: [id])
+
+  @@index([conversationId])
+  @@index([providerMessageId])
+  @@index([sentById])
+  @@index([status])
+}
+
+model KnowledgeSource {
+  id          String   @id @default(cuid())
+  businessId  String
+  title       String
+  content     String   @db.Text
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model FAQ {
+  id          String   @id @default(cuid())
+  businessId  String
+  question    String
+  answer      String   @db.Text
+  category    String?
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  description String?  @db.Text
+  price       Decimal?
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model AiConfiguration {
+  id                   String   @id @default(cuid())
+  businessId           String
+  modelName            String
+  apiKey               String
+  maxTokens            Int      @default(1000)
+  temperature          Float    @default(0.7)
+  systemPrompt         String   @db.Text
+  responseTone         String   @default("professional")
+  preferredLanguage    String   @default("en")
+  escalationRules      Json?
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  businessId  String?
+  action      String
+  resource    String
+  resourceId  String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([businessId])
+  @@index([action])
+  @@index([createdAt])
+}

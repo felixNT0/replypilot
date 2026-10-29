@@ -1,0 +1,77 @@
+import { Controller, Get, Post, Put, Body, Param, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ConversationsService } from './conversations.service';
+import { CreateConversationDto } from './dto/create-conversation.dto';
+import { UpdateConversationDto } from './dto/update-conversation.dto';
+import { TakeoverDto } from './dto/takeover.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/user.decorator';
+
+@ApiTags('conversations')
+@Controller('businesses/:businessId/conversations')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class ConversationsController {
+  constructor(private readonly conversationsService: ConversationsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new conversation' })
+  async create(
+    @Param('businessId') businessId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateConversationDto,
+  ) {
+    return this.conversationsService.create(businessId, userId, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all conversations for a business' })
+  async getConversations(
+    @Param('businessId') businessId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.findByBusiness(businessId, userId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get conversation by ID' })
+  async getConversation(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.findById(conversationId, businessId, userId);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update conversation' })
+  async updateConversation(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateConversationDto,
+  ) {
+    return this.conversationsService.update(conversationId, businessId, userId, dto);
+  }
+
+  @Post(':id/takeover')
+  @ApiOperation({ summary: 'Take over conversation (human takeover)' })
+  async takeover(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: TakeoverDto,
+  ) {
+    return this.conversationsService.takeover(conversationId, businessId, userId, dto);
+  }
+
+  @Post(':id/resume-ai')
+  @ApiOperation({ summary: 'Resume AI for conversation' })
+  async resumeAi(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.resumeAi(conversationId, businessId, userId);
+  }
+}

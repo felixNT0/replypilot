@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+  PORT: z.string().default("3001"),
+  DATABASE_URL: z.string().url(),
+  FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  META_APP_SECRET: z.string().min(1).optional(),
+  META_VERIFY_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().min(1).optional(),
+  WHATSAPP_API_VERSION: z.string().default("v20.0"),
+  WHATSAPP_TEST_RECIPIENT: z.string().optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().default("gemini-1.5-flash"),
+  THROTTLE_TTL: z.string().default("60"),
+  THROTTLE_LIMIT: z.string().default("10"),
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  LOG_LEVEL: z
+    .enum(["error", "warn", "info", "debug", "verbose"])
+    .default("info"),
+  LOG_QUERIES: z.string().default("false"),
+  LOG_DIR: z.string().default("./logs"),
+});
+
+export type Env = z.infer<typeof envSchema>;

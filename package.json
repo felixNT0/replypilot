@@ -1,0 +1,44 @@
+{
+  "name": "replypilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered customer communication platform for WhatsApp",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "pnpm --filter \"./apps/**\" dev",
+    "dev:web": "pnpm --filter @replypilot/web dev",
+    "dev:api": "pnpm --filter @replypilot/api start:dev",
+    "build": "pnpm --filter \"./apps/**\" build",
+    "build:web": "pnpm --filter @replypilot/web build",
+    "build:api": "pnpm --filter @replypilot/api build",
+    "lint": "pnpm --filter \"./apps/**\" --filter \"./packages/**\" lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "test": "pnpm --filter \"./apps/**\" --filter \"./packages/**\" test",
+    "test:e2e": "pnpm --filter @replypilot/api test:e2e",
+    "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/.next apps/*/dist",
+    "prisma:generate": "pnpm --filter @replypilot/api prisma:generate",
+    "prisma:migrate": "pnpm --filter @replypilot/api prisma:migrate",
+    "prisma:studio": "pnpm --filter @replypilot/api prisma:studio",
+    "prisma:seed": "pnpm --filter @replypilot/api prisma:seed",
+    "security:audit": "./scripts/security-audit.sh",
+    "db:backup": "./scripts/backup-database.sh",
+    "secrets:generate": "./scripts/generate-secrets.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prettier": "^3.4.2",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@12.4.1",
+  "dependencies": {
+    "@neon/config": "^1.9.4",
+    "@neon/env": "^1.6.5"
+  }
+}
