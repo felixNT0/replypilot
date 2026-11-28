@@ -339,6 +339,38 @@ export default function DashboardPage() {
               <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Inbox</h4>
               <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Live chat</p>
             </button>
+            <button
+              onClick={() => router.push("/dashboard/sentiment")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">😊</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Sentiment</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">AI analysis</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/routing")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🎯</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Routing</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Smart assignment</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/translation")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🌐</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Translation</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Multi-language</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/insights")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">💡</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Insights</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">AI recommendations</p>
+            </button>
           </div>
         </div>
       </div>
