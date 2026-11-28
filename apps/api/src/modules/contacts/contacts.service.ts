@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
@@ -80,7 +80,7 @@ export class ContactsService {
       where: {
         businessId,
         OR: [
-          { name: { contains: query, mode: 'insensitive' } },
+          { name: { contains: query } },
           { whatsappNumber: { contains: query } },
         ],
       },

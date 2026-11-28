@@ -5,8 +5,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
 enum UserRole {
@@ -219,7 +219,7 @@ model KnowledgeSource {
   id          String   @id @default(cuid())
   businessId  String
   title       String
-  content     String   @db.Text
+  content     String   
   category    String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -234,7 +234,7 @@ model FAQ {
   id          String   @id @default(cuid())
   businessId  String
   question    String
-  answer      String   @db.Text
+  answer      String   
   category    String?
   isActive    Boolean  @default(true)
   priority    Int      @default(0)
@@ -250,7 +250,7 @@ model Product {
   id          String   @id @default(cuid())
   businessId  String
   name        String
-  description String?  @db.Text
+  description String?  
   price       Decimal?
   category    String?
   isActive    Boolean  @default(true)
@@ -269,7 +269,7 @@ model AiConfiguration {
   apiKey               String
   maxTokens            Int      @default(1000)
   temperature          Float    @default(0.7)
-  systemPrompt         String   @db.Text
+  systemPrompt         String   
   responseTone         String   @default("professional")
   preferredLanguage    String   @default("en")
   escalationRules      Json?
@@ -305,7 +305,7 @@ model MessageTemplate {
   businessId  String
   name        String
   category    String?
-  content     String   @db.Text
+  content     String   
   variables   Json?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -321,7 +321,7 @@ model AutoReply {
   id          String   @id @default(cuid())
   businessId  String
   keyword     String
-  response    String   @db.Text
+  response    String   
   matchType   String   @default("contains")
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -394,7 +394,7 @@ model Broadcast {
   id                String   @id @default(cuid())
   businessId        String
   name              String
-  message           String   @db.Text
+  message           String   
   audience          String   @default("all")
   status            String   @default("DRAFT")
   scheduledAt       DateTime?
@@ -434,7 +434,7 @@ model InteractiveMessage {
   businessId  String
   name        String
   type        String
-  content     String   @db.Text
+  content     String   
   buttons     Json?
   listItems   Json?
   ctaUrl      String?
