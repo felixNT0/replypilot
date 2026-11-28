@@ -21,6 +21,7 @@ export default function MediaPage() {
   const router = useRouter();
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -30,52 +31,26 @@ export default function MediaPage() {
       router.push("/login");
       return;
     }
-    fetchMedia();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchMedia = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockMedia: MediaItem[] = [
-        {
-          id: "1",
-          name: "product-catalog.pdf",
-          type: "document",
-          size: 2457600,
-          url: "#",
-          uploadedAt: "2024-01-15T10:00:00Z",
-          usedInMessages: 23,
-        },
-        {
-          id: "2",
-          name: "welcome-video.mp4",
-          type: "video",
-          size: 15728640,
-          url: "#",
-          uploadedAt: "2024-01-14T14:30:00Z",
-          usedInMessages: 45,
-        },
-        {
-          id: "3",
-          name: "company-logo.png",
-          type: "image",
-          size: 512000,
-          url: "#",
-          uploadedAt: "2024-01-13T09:15:00Z",
-          usedInMessages: 67,
-        },
-        {
-          id: "4",
-          name: "support-audio.mp3",
-          type: "audio",
-          size: 2048000,
-          url: "#",
-          uploadedAt: "2024-01-12T16:45:00Z",
-          usedInMessages: 12,
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchMedia(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      setMediaItems(mockMedia);
+  const fetchMedia = async (businessId: string) => {
+    try {
+      const data = await api.get<MediaItem[]>(`/businesses/${businessId}/media`);
+      setMediaItems(data);
     } catch (error) {
       console.error("Failed to fetch media:", error);
     } finally {
@@ -91,38 +66,32 @@ export default function MediaPage() {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!businessId || !selectedFile) return;
 
     setIsUploading(true);
     setUploadProgress(0);
 
-    // Simulate upload progress
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
-        }
-        return prev + 10;
-      });
-    }, 200);
+    try {
+      // In a real implementation, this would upload to a file storage service
+      // For now, we'll create a mock URL
+      const mockUrl = `https://example.com/media/${Date.now()}-${selectedFile.name}`;
 
-    setTimeout(() => {
-      const mediaItem: MediaItem = {
-        id: Date.now().toString(),
+      const mediaItem = await api.post<MediaItem>(`/businesses/${businessId}/media`, {
         name: selectedFile.name,
         type: getFileType(selectedFile.type),
         size: selectedFile.size,
-        url: "#",
-        uploadedAt: new Date().toISOString(),
-        usedInMessages: 0,
-      };
+        url: mockUrl,
+      });
 
       setMediaItems([mediaItem, ...mediaItems]);
       setSelectedFile(null);
+      setUploadProgress(100);
+    } catch (error) {
+      console.error("Failed to upload media:", error);
+    } finally {
       setIsUploading(false);
       setUploadProgress(0);
-    }, 2000);
+    }
   };
 
   const getFileType = (mimeType: string): MediaItem["type"] => {
@@ -155,8 +124,15 @@ export default function MediaPage() {
     }
   };
 
-  const deleteMedia = (id: string) => {
-    setMediaItems(mediaItems.filter(m => m.id !== id));
+  const deleteMedia = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/media/${id}`);
+      setMediaItems(mediaItems.filter(m => m.id !== id));
+    } catch (error) {
+      console.error("Failed to delete media:", error);
+    }
   };
 
   if (loading) {
