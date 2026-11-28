@@ -1,0 +1,149 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { TeamService } from './team.service';
+
+describe('TeamService', () => {
+  let service: TeamService;
+  let prisma: PrismaService;
+
+  const mockPrisma = {
+    businessMember: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    teamInvite: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        TeamService,
+        {
+          provide: PrismaService,
+          useValue: mockPrisma,
+        },
+      ],
+    }).compile();
+
+    service = module.get<TeamService>(TeamService);
+    prisma = module.get<PrismaService>(PrismaService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('createInvite', () => {
+    it('should create a team invite successfully', async () => {
+      const businessId = 'business-123';
+      const userId = 'user-123';
+      const dto = {
+        email: 'newagent@company.com',
+        role: 'AGENT',
+      };
+
+      const mockMembership = { id: 'member-123', role: 'OWNER' };
+      const mockInvite = {
+        id: 'invite-123',
+        ...dto,
+        businessId,
+        status: 'PENDING',
+        createdAt: new Date(),
+        expiresAt: new Date(),
+      };
+
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.teamInvite.create.mockResolvedValue(mockInvite);
+
+      const result = await service.createInvite(businessId, userId, dto);
+
+      expect(result).toEqual(mockInvite);
+    });
+  });
+
+  describe('getMembers', () => {
+    it('should return all team members', async () => {
+      const businessId = 'business-123';
+      const userId = 'user-123';
+
+      const mockMembership = { id: 'member-123', role: 'OWNER' };
+      const mockMembers = [
+        { id: 'member-1', role: 'OWNER' },
+        { id: 'member-2', role: 'AGENT' },
+      ];
+
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.businessMember.findMany.mockResolvedValue(mockMembers);
+
+      const result = await service.getMembers(businessId, userId);
+
+      expect(result).toEqual(mockMembers);
+    });
+  });
+
+  describe('getInvites', () => {
+    it('should return all team invites', async () => {
+      const businessId = 'business-123';
+      const userId = 'user-123';
+
+      const mockMembership = { id: 'member-123', role: 'OWNER' };
+      const mockInvites = [
+        { id: 'invite-1', status: 'PENDING' },
+        { id: 'invite-2', status: 'ACCEPTED' },
+      ];
+
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.teamInvite.findMany.mockResolvedValue(mockInvites);
+
+      const result = await service.getInvites(businessId, userId);
+
+      expect(result).toEqual(mockInvites);
+    });
+  });
+
+  describe('updateInvite', () => {
+    it('should update an invite', async () => {
+      const inviteId = 'invite-123';
+      const businessId = 'business-123';
+      const userId = 'user-123';
+      const dto = { status: 'ACCEPTED' };
+
+      const mockMembership = { id: 'member-123', role: 'OWNER' };
+      const mockInvite = { id: inviteId, status: 'ACCEPTED' };
+
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.teamInvite.update.mockResolvedValue(mockInvite);
+
+      const result = await service.updateInvite(inviteId, businessId, userId, dto);
+
+      expect(result).toEqual(mockInvite);
+    });
+  });
+
+  describe('deleteInvite', () => {
+    it('should delete an invite', async () => {
+      const inviteId = 'invite-123';
+      const businessId = 'business-123';
+      const userId = 'user-123';
+
+      const mockMembership = { id: 'member-123', role: 'OWNER' };
+
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.teamInvite.delete.mockResolvedValue({});
+
+      const result = await service.deleteInvite(inviteId, businessId, userId);
+
+      expect(result).toEqual({ message: 'Invite deleted successfully' });
+    });
+  });
+});

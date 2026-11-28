@@ -1,235 +1,291 @@
 # ReplyPilot
 
-AI-powered customer communication platform for WhatsApp.
-
-## Overview
-
-ReplyPilot helps business owners respond to customers, manage conversations, answer questions, and transfer conversations to a human in real time using AI.
+AI-powered WhatsApp customer communication platform with advanced analytics, automation, and team collaboration features.
 
 ## Features
 
-- ✅ WhatsApp Business integration with webhook handling
-- ✅ AI-powered responses (Google Gemini)
-- ✅ Real-time conversation dashboard with Socket.IO
-- ✅ Human takeover and AI resume functionality
-- ✅ Business knowledge management (FAQs, products)
-- ✅ Multi-tenant architecture with business isolation
-- ✅ Secure authentication with JWT
-- ✅ Message status tracking (sent, delivered, read)
-- ✅ Conversation modes (AI/HUMAN) and statuses (OPEN, NEEDS_ATTENTION, RESOLVED)
+### Core Features
+- **Inbox Management** - Real-time WhatsApp conversation management
+- **AI Assistant** - Gemini-powered AI responses
+- **WhatsApp Integration** - Meta WhatsApp Business API
+- **Authentication** - JWT-based user authentication
+- **Multi-business Support** - Manage multiple businesses
 
-## Technology Stack
+### Advanced Features
+- **Analytics Dashboard** - Conversation metrics, sentiment analysis, performance charts
+- **Message Templates** - Reusable templates with variables and categories
+- **Auto-Replies & FAQs** - Keyword-based automatic responses
+- **Contact Segmentation** - Tags, groups, and contact organization
+- **Conversation History** - Search, filter, and export conversations
+- **Team Management** - Role-based access control and invites
+- **Broadcast Messages** - Bulk messaging with scheduling
+- **Media Library** - Upload and manage images, documents, audio, video
+- **Interactive Messages** - Buttons, lists, and call-to-action messages
+- **Reports & Analytics** - Custom reports with export functionality
+- **Privacy & GDPR** - Data retention, consent management, data requests
+- **Sentiment Analysis** - AI-powered sentiment detection
+- **Smart Routing** - Auto-assign conversations based on rules
+- **Translation Service** - Multi-language translation support
+- **AI Insights** - Recommendations, trends, and alerts
 
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, Socket.IO client
-- **Backend**: NestJS, TypeScript, Socket.IO, Class-validator
-- **Database**: PostgreSQL with Prisma ORM
-- **AI**: Google Gemini (@google/genai)
-- **Messaging**: Meta WhatsApp Business Cloud API
-- **Package Manager**: pnpm workspaces
+## Tech Stack
+
+### Frontend
+- **Next.js 15** - React framework with App Router
+- **TypeScript** - Type-safe development
+- **Tailwind CSS** - Utility-first styling
+- **next-themes** - Dark/light mode support
+- **Socket.io** - Real-time communication
+
+### Backend
+- **NestJS** - Node.js framework
+- **TypeScript** - Type-safe development
+- **Prisma** - Database ORM
+- **PostgreSQL** - Database (Supabase/Neon)
+- **JWT** - Authentication
+- **Gemini API** - AI integration
+
+### Database
+- **PostgreSQL** - Primary database
+- **Supabase** - Hosted PostgreSQL
+- **Neon** - Serverless PostgreSQL alternative
 
 ## Project Structure
 
 ```
 replypilot/
 ├── apps/
-│   ├── web/          # Next.js frontend
+│   ├── web/                 # Next.js frontend
 │   │   ├── src/
-│   │   │   ├── app/              # Next.js App Router pages
-│   │   │   ├── components/      # React components
-│   │   │   ├── context/         # React context providers
-│   │   │   ├── lib/             # Utilities and API client
-│   │   │   └── hooks/           # Custom React hooks
-│   └── api/          # NestJS backend
+│   │   │   ├── app/        # App Router pages
+│   │   │   ├── components/ # React components
+│   │   │   ├── context/    # React contexts
+│   │   │   └── lib/        # Utilities
+│   │   └── package.json
+│   └── api/                 # NestJS backend
 │       ├── src/
-│       │   ├── modules/         # NestJS modules (auth, businesses, whatsapp, etc.)
-│       │   ├── common/           # Shared utilities (prisma, logger, config)
-│       │   └── main.ts          # Application entry point
-│       └── prisma/               # Database schema and migrations
-├── packages/
-│   └── shared/       # Shared types and utilities
-├── docs/             # Documentation
-└── scripts/          # Utility scripts
+│       │   ├── modules/    # Feature modules
+│       │   ├── common/     # Shared code
+│       │   └── main.ts     # Entry point
+│       ├── prisma/         # Database schema
+│       └── package.json
+├── package.json            # Root package.json
+└── pnpm-workspace.yaml     # pnpm workspace config
 ```
 
-## Prerequisites
+## Getting Started
 
-- Node.js >= 20.0.0
-- pnpm >= 9.0.0
-- PostgreSQL (local or cloud instance)
-- Git
+### Prerequisites
+- Node.js 18+
+- pnpm
+- PostgreSQL database (Supabase or Neon)
 
-## Quick Start
+### Installation
 
-### 1. Install Dependencies
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/felixNT0/replypilot.git
+   cd replypilot
+   ```
 
-```bash
-pnpm install
-```
+2. **Install dependencies**
+   ```bash
+   pnpm install
+   ```
 
-### 2. Configure Environment
+3. **Set up environment variables**
 
-```bash
-cp .env.example .env
-```
+   Create `.env` file in `apps/api/`:
+   ```env
+   NODE_ENV=development
+   PORT=3002
+   DATABASE_URL=postgresql://user:password@host:port/database
+   FRONTEND_URL=http://localhost:3000
+   JWT_SECRET=your-secret-key
+   JWT_EXPIRES_IN=7d
+   META_APP_SECRET=your-meta-app-secret
+   META_VERIFY_TOKEN=your-verify-token
+   WHATSAPP_ACCESS_TOKEN=your-access-token
+   WHATSAPP_PHONE_NUMBER_ID=your-phone-id
+   WHATSAPP_BUSINESS_ACCOUNT_ID=your-business-id
+   WHATSAPP_API_VERSION=v26.0
+   GEMINI_API_KEY=your-gemini-api-key
+   GEMINI_MODEL=gemini-2.5-flash
+   ```
 
-Edit `.env` with your configuration values. Required variables:
+4. **Set up database**
+   ```bash
+   cd apps/api
+   pnpm prisma db push
+   pnpm prisma generate
+   ```
 
-- `DATABASE_URL` - PostgreSQL connection string
-- `JWT_SECRET` - Secret for JWT token signing
-- `GEMINI_API_KEY` - Google Gemini API key
-- `META_APP_SECRET` - Meta app secret for webhook verification
-- `META_VERIFY_TOKEN` - Custom verify token for webhook
-- `WHATSAPP_ACCESS_TOKEN` - WhatsApp access token
-- `WHATSAPP_PHONE_NUMBER_ID` - WhatsApp phone number ID
-- `WHATSAPP_BUSINESS_ACCOUNT_ID` - WhatsApp business account ID
+5. **Start development servers**
+   ```bash
+   # Terminal 1 - Backend
+   cd apps/api
+   pnpm dev
 
-### 3. Setup Database
+   # Terminal 2 - Frontend
+   cd apps/web
+   pnpm dev
+   ```
 
-For detailed database setup instructions, see [Database Setup Guide](docs/DATABASE_SETUP.md).
-
-**Quick Start with Docker Compose (Recommended for local development):**
-
-```bash
-docker-compose up -d postgres
-```
-
-Then run migrations:
-
-```bash
-cd apps/api
-pnpm prisma:migrate
-pnpm prisma:generate
-```
-
-Optional: Seed database with test data:
-
-```bash
-cd apps/api
-pnpm prisma:seed
-```
-
-### 4. Run Development Servers
-
-```bash
-# Start both frontend and backend
-pnpm dev
-
-# Or start individually
-pnpm dev:api    # Backend on http://localhost:3001
-pnpm dev:web    # Frontend on http://localhost:3000
-```
-
-### 5. Access the Application
-
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:3001
-- Health Check: http://localhost:3001/health
-
-## Getting Started with the Application
-
-1. **Register/Login**: Visit http://localhost:3000 and create an account
-2. **Create Business**: After login, create your first business profile
-3. **Configure WhatsApp**: Add your WhatsApp Business credentials
-4. **Test Integration**: Send a test message to your WhatsApp number
-5. **Monitor Inbox**: View incoming messages in the dashboard inbox
-6. **Take Over Conversations**: Use the "Take Over" button to switch from AI to human mode
-
-## Documentation
-
-Detailed documentation is available in the `docs/` directory:
-
-- [Architecture](docs/ARCHITECTURE.md) - System architecture and design
-- [Database Setup](docs/DATABASE_SETUP.md) - Database configuration guide
-- [WhatsApp Setup](docs/WHATSAPP_SETUP.md) - WhatsApp integration guide
-- [Development](docs/DEVELOPMENT.md) - Development workflow
-- [Production Deployment](docs/PRODUCTION_DEPLOYMENT.md) - Complete production deployment guide
-- [Security](docs/SECURITY.md) - Security considerations and measures
-- [TypeScript Warnings](docs/TYPESCRIPT_WARNINGS.md) - Information about TypeScript deprecation warnings
+6. **Access the application**
+   - Frontend: http://localhost:3000
+   - Backend API: http://localhost:3002
+   - API Documentation: http://localhost:3002/api/docs
 
 ## API Endpoints
 
 ### Authentication
-
 - `POST /auth/register` - Register new user
 - `POST /auth/login` - Login user
+- `GET /auth/profile` - Get user profile
 
 ### Businesses
-
-- `GET /businesses` - Get user's businesses
+- `GET /businesses` - List user's businesses
 - `POST /businesses` - Create new business
 - `GET /businesses/:id` - Get business details
 - `PUT /businesses/:id` - Update business
+- `DELETE /businesses/:id` - Delete business
 
-### Conversations
+### Templates
+- `GET /businesses/:id/templates` - List templates
+- `POST /businesses/:id/templates` - Create template
+- `GET /businesses/:id/templates/:templateId` - Get template
+- `PUT /businesses/:id/templates/:templateId` - Update template
+- `DELETE /businesses/:id/templates/:templateId` - Delete template
 
-- `GET /businesses/:businessId/conversations` - List conversations
-- `POST /businesses/:businessId/conversations` - Create conversation
-- `GET /businesses/:businessId/conversations/:id` - Get conversation details
-- `POST /businesses/:businessId/conversations/:id/takeover` - Take over conversation
-- `POST /businesses/:businessId/conversations/:id/resume-ai` - Resume AI
+### Auto-Replies
+- `GET /businesses/:id/auto-replies` - List auto-replies
+- `POST /businesses/:id/auto-replies` - Create auto-reply
+- `PUT /businesses/:id/auto-replies/:replyId` - Update auto-reply
+- `DELETE /businesses/:id/auto-replies/:replyId` - Delete auto-reply
 
-### Messages
+### FAQs
+- `GET /businesses/:id/faqs` - List FAQs
+- `POST /businesses/:id/faqs` - Create FAQ
+- `PUT /businesses/:id/faqs/:faqId` - Update FAQ
+- `DELETE /businesses/:id/faqs/:faqId` - Delete FAQ
 
-- `GET /businesses/:businessId/conversations/:conversationId/messages` - Get messages
-- `POST /businesses/:businessId/conversations/:conversationId/messages` - Send message
+### Segmentation
+- `GET /businesses/:id/segmentation/tags` - List tags
+- `POST /businesses/:id/segmentation/tags` - Create tag
+- `DELETE /businesses/:id/segmentation/tags/:tagId` - Delete tag
+- `GET /businesses/:id/segmentation/groups` - List groups
+- `POST /businesses/:id/segmentation/groups` - Create group
+- `DELETE /businesses/:id/segmentation/groups/:groupId` - Delete group
 
-### Webhooks
+### Broadcasts
+- `GET /businesses/:id/broadcasts` - List broadcasts
+- `POST /businesses/:id/broadcasts` - Create broadcast
+- `POST /businesses/:id/broadcasts/:broadcastId/send` - Send broadcast
+- `DELETE /businesses/:id/broadcasts/:broadcastId` - Delete broadcast
 
-- `GET /webhooks/whatsapp` - Verify webhook (Meta challenge)
-- `POST /webhooks/whatsapp` - Handle WhatsApp webhook events
+### Media
+- `GET /businesses/:id/media` - List media files
+- `POST /businesses/:id/media` - Upload media
+- `GET /businesses/:id/media/:mediaId` - Get media file
+- `DELETE /businesses/:id/media/:mediaId` - Delete media
 
-## Scripts
+### Interactive Messages
+- `GET /businesses/:id/interactive` - List interactive messages
+- `POST /businesses/:id/interactive` - Create interactive message
+- `DELETE /businesses/:id/interactive/:messageId` - Delete interactive message
 
-- `pnpm dev` - Start both frontend and backend
-- `pnpm dev:api` - Start backend only
-- `pnpm dev:web` - Start frontend only
-- `pnpm build` - Build all packages
-- `pnpm build:api` - Build backend
-- `pnpm build:web` - Build frontend
-- `pnpm lint` - Lint all packages
-- `pnpm test` - Run all tests
-- `pnpm prisma:migrate` - Run database migrations
-- `pnpm prisma:generate` - Generate Prisma client
-- `pnpm prisma:studio` - Open Prisma Studio
-- `pnpm prisma:seed` - Seed database with test data
-- `pnpm clean` - Clean build artifacts
+### Team Management
+- `GET /businesses/:id/team/members` - List team members
+- `GET /businesses/:id/team/invites` - List team invites
+- `POST /businesses/:id/team/invites` - Create invite
+- `PUT /businesses/:id/team/invites/:inviteId` - Update invite
+- `DELETE /businesses/:id/team/invites/:inviteId` - Delete invite
 
-## Current Status
+### Data Requests (GDPR)
+- `GET /businesses/:id/data-requests` - List data requests
+- `POST /businesses/:id/data-requests` - Create data request
+- `POST /businesses/:id/data-requests/:requestId/process` - Process data request
 
-**IMPLEMENTATION COMPLETE** ✅
+### AI Features
+- `POST /ai/generate` - Generate AI response
+- `POST /ai/sentiment` - Analyze message sentiment
+- `POST /ai/translate` - Translate text
+- `POST /ai/insights` - Generate business insights
 
-All core features for the initial milestone have been implemented:
+## Database Schema
 
-- ✅ Phase 1: Project scaffold (complete)
-- ✅ Phase 2: Backend foundation (complete)
-- ✅ Phase 3: WhatsApp integration (complete)
-- ✅ Phase 4: Gemini AI integration (complete)
-- ✅ Phase 5: Conversations and human takeover (complete)
-- ✅ Phase 6: Frontend implementation (complete)
-- ✅ Phase 7: Testing and quality assurance (complete)
-- ✅ Phase 8: Documentation (complete)
+The application uses PostgreSQL with Prisma ORM. Key models include:
 
-For detailed implementation status, see [Implementation Summary](docs/IMPLEMENTATION_SUMMARY.md).
+- **User** - User accounts
+- **Business** - Business entities
+- **BusinessMember** - User-business relationships with roles
+- **Contact** - WhatsApp contacts
+- **Conversation** - Chat conversations
+- **Message** - Individual messages
+- **MessageTemplate** - Reusable message templates
+- **AutoReply** - Keyword-based auto-replies
+- **FAQ** - Frequently asked questions
+- **ContactTag** - Contact tags for segmentation
+- **ContactGroup** - Contact groups
+- **Broadcast** - Broadcast messages
+- **MediaFile** - Uploaded media files
+- **InteractiveMessage** - Interactive messages
+- **RoutingRule** - Smart routing rules
+- **TeamInvite** - Team member invitations
+- **DataRequest** - GDPR data requests
+- **AIConfiguration** - AI settings per business
 
-## Known Limitations
+## Testing
 
-- Initial implementation supports single business per user (multi-business ready in architecture)
-- No production billing/subscription system yet
-- No file upload support yet
-- No analytics dashboard yet
-- No 2FA/MFA support yet
+### Backend Tests
+```bash
+cd apps/api
+npm test
+```
 
-## Next Steps
+### Frontend Tests
+```bash
+cd apps/web
+npm test
+```
 
-To complete the initial milestone:
+## Deployment
 
-1. Set up PostgreSQL database and run migrations
-2. Configure environment variables with real credentials
-3. Test WhatsApp webhook integration
-4. Test Gemini AI responses
-5. Add comprehensive tests
-6. Set up production deployment
+### Backend (NestJS)
+```bash
+cd apps/api
+pnpm build
+pnpm start:prod
+```
+
+### Frontend (Next.js)
+```bash
+cd apps/web
+pnpm build
+pnpm start
+```
+
+### Docker (Optional)
+```bash
+docker-compose up
+```
+
+## Environment Variables
+
+See `.env.example` for all required environment variables.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests
+5. Submit a pull request
 
 ## License
 
-Private project. All rights reserved.
+MIT License
+
+## Support
+
+For support, email support@replypilot.com or visit our documentation.
