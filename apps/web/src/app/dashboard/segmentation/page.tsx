@@ -27,6 +27,7 @@ export default function SegmentationPage() {
   const [groups, setGroups] = useState<ContactGroup[]>([]);
   const [activeTab, setActiveTab] = useState<"tags" | "groups">("tags");
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newTag, setNewTag] = useState({
     name: "",
@@ -43,29 +44,30 @@ export default function SegmentationPage() {
       router.push("/login");
       return;
     }
-    fetchData();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchData = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockTags: ContactTag[] = [
-        { id: "1", name: "VIP", color: "#FFD700", description: "High-value customers" },
-        { id: "2", name: "Lead", color: "#4CAF50", description: "Potential customers" },
-        { id: "3", name: "Customer", color: "#2196F3", description: "Active customers" },
-        { id: "4", name: "Inactive", color: "#9E9E9E", description: "No recent activity" },
-        { id: "5", name: "Newsletter", color: "#E91E63", description: "Subscribed to newsletter" },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchData(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      const mockGroups: ContactGroup[] = [
-        { id: "1", name: "New Customers", description: "Customers who joined in last 30 days", contactCount: 45 },
-        { id: "2", name: "Returning Customers", description: "Customers with 2+ purchases", contactCount: 78 },
-        { id: "3", name: "High Spenders", description: "Customers with high lifetime value", contactCount: 23 },
-        { id: "4", name: "Support Cases", description: "Customers with open support tickets", contactCount: 12 },
-      ];
-
-      setTags(mockTags);
-      setGroups(mockGroups);
+  const fetchData = async (businessId: string) => {
+    try {
+      const [tagsData, groupsData] = await Promise.all([
+        api.get<ContactTag[]>(`/businesses/${businessId}/segmentation/tags`),
+        api.get<ContactGroup[]>(`/businesses/${businessId}/segmentation/groups`),
+      ]);
+      setTags(tagsData);
+      setGroups(groupsData);
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -73,46 +75,65 @@ export default function SegmentationPage() {
     }
   };
 
-  const handleAddTag = () => {
-    if (!newTag.name) return;
+  const handleAddTag = async () => {
+    if (!businessId || !newTag.name) return;
 
-    const tag: ContactTag = {
-      id: Date.now().toString(),
-      name: newTag.name,
-      color: newTag.color,
-      description: newTag.description,
-    };
+    try {
+      const tag = await api.post<ContactTag>(`/businesses/${businessId}/segmentation/tags`, {
+        name: newTag.name,
+        color: newTag.color,
+        description: newTag.description,
+      });
 
-    setTags([...tags, tag]);
-    setNewTag({ name: "", color: "#25D366", description: "" });
-    setIsAdding(false);
+      setTags([...tags, tag]);
+      setNewTag({ name: "", color: "#25D366", description: "" });
+      setIsAdding(false);
+    } catch (error) {
+      console.error("Failed to add tag:", error);
+    }
   };
 
-  const handleAddGroup = () => {
-    if (!newGroup.name) return;
+  const handleAddGroup = async () => {
+    if (!businessId || !newGroup.name) return;
 
-    const group: ContactGroup = {
-      id: Date.now().toString(),
-      name: newGroup.name,
-      description: newGroup.description,
-      contactCount: 0,
-    };
+    try {
+      const group = await api.post<ContactGroup>(`/businesses/${businessId}/segmentation/groups`, {
+        name: newGroup.name,
+        description: newGroup.description,
+      });
 
-    setGroups([...groups, group]);
-    setNewGroup({ name: "", description: "" });
-    setIsAdding(false);
+      setGroups([...groups, group]);
+      setNewGroup({ name: "", description: "" });
+      setIsAdding(false);
+    } catch (error) {
+      console.error("Failed to add group:", error);
+    }
   };
 
-  const deleteTag = (id: string) => {
-    setTags(tags.filter(t => t.id !== id));
+  const deleteTag = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/segmentation/tags/${id}`);
+      setTags(tags.filter(t => t.id !== id));
+    } catch (error) {
+      console.error("Failed to delete tag:", error);
+    }
   };
 
-  const deleteGroup = (id: string) => {
-    setGroups(groups.filter(g => g.id !== id));
+  const deleteGroup = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/segmentation/groups/${id}`);
+      setGroups(groups.filter(g => g.id !== id));
+    } catch (error) {
+      console.error("Failed to delete group:", error);
+    }
   };
 
   const colors = [
-    "#25D366", "#FFD700", "#4CAF50", "#2196F3", "#E91E63", 
+    "#25D366", "#FFD700", "#4CAF50", "#2196F3", "#E91E63",
     "#9C27B0", "#FF9800", "#795548", "#607D8B", "#F44336"
   ];
 
