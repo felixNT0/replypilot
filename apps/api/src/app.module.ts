@@ -5,11 +5,20 @@ import { RawBodyMiddleware } from "./common/middleware/raw-body.middleware";
 import { PrismaModule } from "./common/prisma/prisma.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { AuthModule } from "./modules/auth/auth.module";
+import { AutoRepliesModule } from "./modules/auto-replies/auto-replies.module";
+import { BroadcastsModule } from "./modules/broadcasts/broadcasts.module";
 import { BusinessesModule } from "./modules/businesses/businesses.module";
 import { ContactsModule } from "./modules/contacts/contacts.module";
 import { ConversationsModule } from "./modules/conversations/conversations.module";
+import { DataRequestsModule } from "./modules/data-requests/data-requests.module";
 import { HealthModule } from "./modules/health/health.module";
+import { InteractiveModule } from "./modules/interactive/interactive.module";
+import { MediaModule } from "./modules/media/media.module";
 import { MessagesModule } from "./modules/messages/messages.module";
+import { RoutingModule } from "./modules/routing/routing.module";
+import { SegmentationModule } from "./modules/segmentation/segmentation.module";
+import { TeamModule } from "./modules/team/team.module";
+import { TemplatesModule } from "./modules/templates/templates.module";
 import { UsersModule } from "./modules/users/users.module";
 import { WebsocketsModule } from "./modules/websockets/websockets.module";
 import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
@@ -29,6 +38,15 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     MessagesModule,
     AiModule,
     WebsocketsModule,
+    TemplatesModule,
+    AutoRepliesModule,
+    SegmentationModule,
+    BroadcastsModule,
+    MediaModule,
+    InteractiveModule,
+    RoutingModule,
+    TeamModule,
+    DataRequestsModule,
   ],
 })
 export class AppModule implements NestModule {

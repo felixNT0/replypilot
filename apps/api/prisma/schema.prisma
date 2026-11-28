@@ -79,6 +79,16 @@ model Business {
   faqs               FAQ[]
   products           Product[]
   aiConfigurations   AiConfiguration[]
+  messageTemplates   MessageTemplate[]
+  autoReplies        AutoReply[]
+  contactTags        ContactTag[]
+  contactGroups      ContactGroup[]
+  broadcasts         Broadcast[]
+  mediaFiles         MediaFile[]
+  interactiveMessages InteractiveMessage[]
+  routingRules       RoutingRule[]
+  teamInvites        TeamInvite[]
+  dataRequests       DataRequest[]
 
   @@index([name])
 }
@@ -137,12 +147,16 @@ model Contact {
   businessId     String
   whatsappNumber String   @unique
   name           String?
+  email          String?
+  phone          String?
   metadata       Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   conversations Conversation[]
+  tagAssignments ContactTagAssignment[]
+  groupAssignments ContactGroupAssignment[]
 
   @@index([businessId])
   @@index([whatsappNumber])
@@ -284,4 +298,204 @@ model AuditLog {
   @@index([businessId])
   @@index([action])
   @@index([createdAt])
+}
+
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  category    String?
+  content     String   @db.Text
+  variables   Json?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([category])
+}
+
+model AutoReply {
+  id          String   @id @default(cuid())
+  businessId  String
+  keyword     String
+  response    String   @db.Text
+  matchType   String   @default("contains")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([keyword])
+}
+
+model ContactTag {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  color       String   @default("#25D366")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contacts ContactTagAssignment[]
+
+  @@index([businessId])
+}
+
+model ContactGroup {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contacts ContactGroupAssignment[]
+
+  @@index([businessId])
+}
+
+model ContactTagAssignment {
+  id        String   @id @default(cuid())
+  contactId String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  contact Contact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag     ContactTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, tagId])
+  @@index([contactId])
+  @@index([tagId])
+}
+
+model ContactGroupAssignment {
+  id        String   @id @default(cuid())
+  contactId String
+  groupId   String
+  createdAt DateTime @default(now())
+
+  contact Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  group   ContactGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, groupId])
+  @@index([contactId])
+  @@index([groupId])
+}
+
+model Broadcast {
+  id                String   @id @default(cuid())
+  businessId        String
+  name              String
+  message           String   @db.Text
+  audience          String   @default("all")
+  status            String   @default("DRAFT")
+  scheduledAt       DateTime?
+  sentAt            DateTime?
+  totalRecipients   Int      @default(0)
+  deliveredCount    Int      @default(0)
+  failedCount       Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([status])
+}
+
+model MediaFile {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  type        String
+  size        Int
+  url         String
+  uploadedBy  String?
+  usedInMessages Int @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([type])
+}
+
+model InteractiveMessage {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  type        String
+  content     String   @db.Text
+  buttons     Json?
+  listItems   Json?
+  ctaUrl      String?
+  ctaTitle    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([type])
+}
+
+model RoutingRule {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  condition   String
+  keywords    String?
+  action      String
+  priority    Int      @default(1)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([priority])
+}
+
+model TeamInvite {
+  id          String   @id @default(cuid())
+  businessId  String
+  email       String
+  role        String   @default("AGENT")
+  status      String   @default("PENDING")
+  invitedBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([email])
+}
+
+model DataRequest {
+  id          String   @id @default(cuid())
+  businessId  String
+  type        String
+  contactId   String
+  contactName String
+  status      String   @default("PENDING")
+  requestedAt DateTime @default(now())
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([status])
 }
