@@ -191,7 +191,7 @@ export default function DashboardPage() {
           <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
             Quick Actions
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Button
               className="w-full"
               onClick={() => router.push("/dashboard/business/new")}
@@ -212,6 +212,85 @@ export default function DashboardPage() {
             >
               Test AI Assistant
             </Button>
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => router.push("/dashboard/analytics")}
+            >
+              View Analytics
+            </Button>
+          </div>
+        </div>
+
+        <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
+          <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
+            Features
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <button
+              onClick={() => router.push("/dashboard/contacts")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">👥</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Contacts</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Manage customers</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/templates")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">📝</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Templates</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Message templates</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/auto-replies")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🤖</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Auto-Replies</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">FAQs & automation</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/segmentation")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🎯</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Segmentation</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Tags & groups</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/history")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">📋</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">History</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Conversations</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/analytics")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">📊</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Analytics</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Metrics & reports</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/settings")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">⚙️</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Settings</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Configuration</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/inbox")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">💬</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Inbox</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Live chat</p>
+            </button>
           </div>
         </div>
       </div>
