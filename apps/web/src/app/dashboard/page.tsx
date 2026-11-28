@@ -187,12 +187,15 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border opacity-75">
+        <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
           <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
             Quick Actions
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Button className="w-full" variant="outline" disabled>
+            <Button
+              className="w-full"
+              onClick={() => router.push("/dashboard/business/new")}
+            >
               Create New Business
             </Button>
             <Button className="w-full" variant="outline" disabled>
