@@ -276,6 +276,54 @@ export default function DashboardPage() {
               <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Metrics & reports</p>
             </button>
             <button
+              onClick={() => router.push("/dashboard/team")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">👥</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Team</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Manage team members</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/broadcast")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">📢</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Broadcast</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Send bulk messages</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/media")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🖼️</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Media</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Files & images</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/interactive")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🔘</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Interactive</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Buttons & lists</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/reports")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">📈</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Reports</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Custom reports</p>
+            </button>
+            <button
+              onClick={() => router.push("/dashboard/privacy")}
+              className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
+            >
+              <div className="text-2xl mb-2">🔒</div>
+              <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">Privacy</h4>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">GDPR & compliance</p>
+            </button>
+            <button
               onClick={() => router.push("/dashboard/settings")}
               className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors text-left"
             >
