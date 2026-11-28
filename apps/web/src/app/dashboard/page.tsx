@@ -120,7 +120,7 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border hover:shadow-md transition-shadow opacity-75">
+          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border hover:shadow-md transition-shadow">
             <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/20 rounded-lg flex items-center justify-center mb-4">
               <svg
                 className="w-6 h-6 text-blue-600 dark:text-blue-400"
@@ -142,12 +142,15 @@ export default function DashboardPage() {
             <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mb-4">
               Manage your customer contacts
             </p>
-            <Button className="w-full" variant="outline" disabled>
-              Coming Soon
+            <Button
+              className="w-full"
+              onClick={() => router.push("/dashboard/contacts")}
+            >
+              Manage Contacts
             </Button>
           </div>
 
-          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border hover:shadow-md transition-shadow opacity-75">
+          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border hover:shadow-md transition-shadow">
             <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/20 rounded-lg flex items-center justify-center mb-4">
               <svg
                 className="w-6 h-6 text-purple-600 dark:text-purple-400"
@@ -175,8 +178,11 @@ export default function DashboardPage() {
             <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mb-4">
               Configure your business and AI settings
             </p>
-            <Button className="w-full" variant="outline" disabled>
-              Coming Soon
+            <Button
+              className="w-full"
+              onClick={() => router.push("/dashboard/settings")}
+            >
+              Open Settings
             </Button>
           </div>
         </div>
