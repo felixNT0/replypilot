@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -21,6 +21,7 @@ export default function TranslationPage() {
   const router = useRouter();
   const [translations, setTranslations] = useState<Translation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [sourceText, setSourceText] = useState("");
   const [sourceLanguage, setSourceLanguage] = useState("en");
   const [targetLanguage, setTargetLanguage] = useState("es");
@@ -46,70 +47,51 @@ export default function TranslationPage() {
       router.push("/login");
       return;
     }
-    fetchTranslations();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchTranslations = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockTranslations: Translation[] = [
-        {
-          id: "1",
-          originalText: "Hello, I would like to know more about your services.",
-          translatedText: "Hola, me gustaría saber más sobre sus servicios.",
-          sourceLanguage: "en",
-          targetLanguage: "es",
-          timestamp: "2024-01-15T10:30:00Z",
-          conversationId: "conv-1",
-        },
-        {
-          id: "2",
-          originalText: "¿Cuánto cuesta el envío?",
-          translatedText: "How much does shipping cost?",
-          sourceLanguage: "es",
-          targetLanguage: "en",
-          timestamp: "2024-01-15T09:15:00Z",
-          conversationId: "conv-2",
-        },
-        {
-          id: "3",
-          originalText: "Thank you for your help!",
-          translatedText: "Merci pour votre aide!",
-          sourceLanguage: "en",
-          targetLanguage: "fr",
-          timestamp: "2024-01-14T16:20:00Z",
-          conversationId: "conv-3",
-        },
-      ];
-
-      setTranslations(mockTranslations);
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+      }
     } catch (error) {
-      console.error("Failed to fetch translations:", error);
-    } finally {
+      console.error("Failed to fetch businesses:", error);
       setLoading(false);
     }
   };
 
+  const fetchTranslations = async () => {
+    // For now, we'll keep translations in local state
+    // In a real implementation, this would fetch from a database
+    setLoading(false);
+  };
+
   const handleTranslate = async () => {
-    if (!sourceText.trim()) return;
+    if (!businessId || !sourceText.trim()) return;
 
     setIsTranslating(true);
 
     try {
-      // Simulate translation API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const result = await api.post<{ translatedText: string }>("/ai/translate", {
+        businessId,
+        text: sourceText,
+        sourceLanguage,
+        targetLanguage,
+      });
 
-      const mockTranslation = {
+      const newTranslation: Translation = {
         id: Date.now().toString(),
         originalText: sourceText,
-        translatedText: `[Translated to ${targetLanguage}]: ${sourceText}`,
+        translatedText: result.translatedText,
         sourceLanguage,
         targetLanguage,
         timestamp: new Date().toISOString(),
         conversationId: "test",
       };
 
-      setTranslations([mockTranslation, ...translations]);
+      setTranslations([newTranslation, ...translations]);
       setSourceText("");
     } catch (error) {
       console.error("Translation failed:", error);

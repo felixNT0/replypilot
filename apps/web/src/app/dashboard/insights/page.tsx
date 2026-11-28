@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -21,6 +22,7 @@ export default function InsightsPage() {
   const router = useRouter();
   const [insights, setInsights] = useState<Insight[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>("all");
 
   useEffect(() => {
@@ -28,75 +30,28 @@ export default function InsightsPage() {
       router.push("/login");
       return;
     }
-    fetchInsights();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchInsights = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data - in real implementation, this would come from AI analysis
-      const mockInsights: Insight[] = [
-        {
-          id: "1",
-          type: "recommendation",
-          title: "Increase AI Response Rate",
-          description: "Your AI is handling 68% of conversations. Consider expanding AI capabilities to handle more complex queries and reduce human workload.",
-          impact: "high",
-          category: "ai_performance",
-          createdAt: "2024-01-15T10:00:00Z",
-          actionUrl: "/dashboard/settings",
-        },
-        {
-          id: "2",
-          type: "trend",
-          title: "Peak Conversation Times",
-          description: "Conversations spike between 2-4 PM on weekdays. Consider scheduling more staff during these hours or enabling AI auto-responses.",
-          impact: "medium",
-          category: "operations",
-          createdAt: "2024-01-15T09:00:00Z",
-        },
-        {
-          id: "3",
-          type: "alert",
-          title: "Negative Sentiment Spike",
-          description: "Negative sentiment increased by 15% this week. Review recent conversations for potential issues or service gaps.",
-          impact: "high",
-          category: "customer_service",
-          createdAt: "2024-01-14T16:00:00Z",
-          actionUrl: "/dashboard/sentiment",
-        },
-        {
-          id: "4",
-          type: "opportunity",
-          title: "Upsell Opportunity Detected",
-          description: "Customers asking about premium features increased by 23%. Consider creating targeted campaigns for these prospects.",
-          impact: "medium",
-          category: "sales",
-          createdAt: "2024-01-14T14:00:00Z",
-          actionUrl: "/dashboard/broadcast",
-        },
-        {
-          id: "5",
-          type: "recommendation",
-          title: "Improve Response Time",
-          description: "Average response time is 2.5 hours. Implementing quick replies and auto-responders could reduce this to under 30 minutes.",
-          impact: "high",
-          category: "customer_service",
-          createdAt: "2024-01-14T12:00:00Z",
-          actionUrl: "/dashboard/auto-replies",
-        },
-        {
-          id: "6",
-          type: "trend",
-          title: "Contact Growth Rate",
-          description: "New contacts increased by 18% this month. Your segmentation strategy is working well - consider creating more targeted groups.",
-          impact: "low",
-          category: "operations",
-          createdAt: "2024-01-13T10:00:00Z",
-          actionUrl: "/dashboard/segmentation",
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchInsights(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      setInsights(mockInsights);
+  const fetchInsights = async (businessId: string) => {
+    try {
+      const result = await api.post<{ insights: Insight[] }>("/ai/insights", {
+        businessId,
+      });
+      setInsights(result.insights);
     } catch (error) {
       console.error("Failed to fetch insights:", error);
     } finally {
@@ -104,7 +59,7 @@ export default function InsightsPage() {
     }
   };
 
-  const filteredInsights = insights.filter(insight => 
+  const filteredInsights = insights.filter(insight =>
     filterType === "all" || insight.type === filterType
   );
 

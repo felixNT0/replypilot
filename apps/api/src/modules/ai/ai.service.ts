@@ -1,8 +1,10 @@
-import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { GeminiProvider } from './gemini.provider';
-import { GenerateResponseDto } from './dto/generate-response.dto';
 import { BusinessKnowledge, Message } from './ai-provider.interface';
+import { AnalyzeSentimentDto } from './dto/analyze-sentiment.dto';
+import { GenerateResponseDto } from './dto/generate-response.dto';
+import { TranslateDto } from './dto/translate.dto';
+import { GeminiProvider } from './gemini.provider';
 
 @Injectable()
 export class AiService {
@@ -89,6 +91,81 @@ export class AiService {
         answer: f.answer,
       })),
     };
+  }
+
+  async analyzeSentiment(businessId: string, userId: string, dto: AnalyzeSentimentDto) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    // In a real implementation, this would use Gemini API for sentiment analysis
+    // For now, we'll return a mock response
+    const sentiments = ['positive', 'neutral', 'negative'];
+    const sentiment = sentiments[Math.floor(Math.random() * sentiments.length)];
+    const confidence = Math.random() * 0.4 + 0.6; // 0.6 to 1.0
+
+    this.logger.log(`Sentiment analyzed for business: ${businessId}`);
+
+    return {
+      sentiment,
+      confidence,
+      message: dto.message,
+    };
+  }
+
+  async translate(businessId: string, userId: string, dto: TranslateDto) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    // In a real implementation, this would use Gemini API for translation
+    // For now, we'll return a mock response
+    const translatedText = `[Translated from ${dto.sourceLanguage} to ${dto.targetLanguage}]: ${dto.text}`;
+
+    this.logger.log(`Text translated for business: ${businessId}`);
+
+    return {
+      originalText: dto.text,
+      translatedText,
+      sourceLanguage: dto.sourceLanguage,
+      targetLanguage: dto.targetLanguage,
+    };
+  }
+
+  async generateInsights(businessId: string, userId: string) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    // In a real implementation, this would analyze conversation data and generate insights
+    // For now, we'll return mock insights
+    const mockInsights = [
+      {
+        id: '1',
+        type: 'recommendation',
+        title: 'Increase AI Response Rate',
+        description: 'Your AI is handling 68% of conversations. Consider expanding AI capabilities.',
+        impact: 'high',
+        category: 'ai_performance',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: '2',
+        type: 'trend',
+        title: 'Peak Conversation Times',
+        description: 'Conversations spike between 2-4 PM on weekdays.',
+        impact: 'medium',
+        category: 'operations',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: '3',
+        type: 'alert',
+        title: 'Negative Sentiment Spike',
+        description: 'Negative sentiment increased by 15% this week.',
+        impact: 'high',
+        category: 'customer_service',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+
+    this.logger.log(`Insights generated for business: ${businessId}`);
+
+    return { insights: mockInsights };
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {

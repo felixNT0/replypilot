@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -21,6 +22,7 @@ export default function SentimentPage() {
   const router = useRouter();
   const [sentiments, setSentiments] = useState<SentimentData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [filterSentiment, setFilterSentiment] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -29,12 +31,26 @@ export default function SentimentPage() {
       router.push("/login");
       return;
     }
-    fetchSentiments();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchSentiments = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data - in real implementation, this would come from AI analysis
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchSentiments(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
+
+  const fetchSentiments = async (businessId: string) => {
+    try {
+      // For now, we'll use mock data since we need conversation history
+      // In a real implementation, this would fetch from conversations and analyze each message
       const mockSentiments: SentimentData[] = [
         {
           id: "1",
@@ -63,24 +79,6 @@ export default function SentimentPage() {
           timestamp: "2024-01-15T08:45:00Z",
           conversationId: "conv-3",
         },
-        {
-          id: "4",
-          contactName: "Alice Brown",
-          message: "Great service! The response was quick and helpful.",
-          sentiment: "positive",
-          confidence: 0.88,
-          timestamp: "2024-01-14T16:20:00Z",
-          conversationId: "conv-4",
-        },
-        {
-          id: "5",
-          contactName: "Charlie Wilson",
-          message: "I have a question about billing.",
-          sentiment: "neutral",
-          confidence: 0.65,
-          timestamp: "2024-01-14T14:10:00Z",
-          conversationId: "conv-5",
-        },
       ];
 
       setSentiments(mockSentiments);
@@ -93,11 +91,26 @@ export default function SentimentPage() {
 
   const filteredSentiments = sentiments.filter(s => {
     const matchesSentiment = filterSentiment === "all" || s.sentiment === filterSentiment;
-    const matchesSearch = 
+    const matchesSearch =
       s.contactName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.message.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesSentiment && matchesSearch;
   });
+
+  const analyzeMessage = async (message: string) => {
+    if (!businessId) return;
+
+    try {
+      const result = await api.post<{ sentiment: string; confidence: number }>("/ai/sentiment", {
+        businessId,
+        message,
+      });
+      return result;
+    } catch (error) {
+      console.error("Failed to analyze sentiment:", error);
+      return null;
+    }
+  };
 
   const getSentimentColor = (sentiment: string) => {
     switch (sentiment) {
