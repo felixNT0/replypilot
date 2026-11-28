@@ -205,7 +205,11 @@ export default function DashboardPage() {
             >
               Configure WhatsApp
             </Button>
-            <Button className="w-full" variant="outline" disabled>
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => router.push("/dashboard/ai-test")}
+            >
               Test AI Assistant
             </Button>
           </div>
