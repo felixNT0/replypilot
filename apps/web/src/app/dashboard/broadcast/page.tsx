@@ -25,6 +25,7 @@ export default function BroadcastPage() {
   const router = useRouter();
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newBroadcast, setNewBroadcast] = useState({
     name: "",
@@ -38,51 +39,26 @@ export default function BroadcastPage() {
       router.push("/login");
       return;
     }
-    fetchBroadcasts();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchBroadcasts = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockBroadcasts: Broadcast[] = [
-        {
-          id: "1",
-          name: "Holiday Sale Announcement",
-          message: "🎉 Big Holiday Sale! Get 50% off all products this weekend only! Use code HOLIDAY50",
-          audience: "all",
-          status: "SENT",
-          sentAt: "2024-01-15T10:00:00Z",
-          totalRecipients: 245,
-          deliveredCount: 238,
-          failedCount: 7,
-          createdAt: "2024-01-14T15:30:00Z",
-        },
-        {
-          id: "2",
-          name: "New Product Launch",
-          message: "🚀 Exciting news! Our new product is here. Check it out and let us know what you think!",
-          audience: "vip",
-          status: "SCHEDULED",
-          scheduledAt: "2024-01-20T09:00:00Z",
-          totalRecipients: 89,
-          deliveredCount: 0,
-          failedCount: 0,
-          createdAt: "2024-01-15T11:00:00Z",
-        },
-        {
-          id: "3",
-          name: "Weekly Newsletter",
-          message: "📧 Your weekly update: New arrivals, special offers, and company news.",
-          audience: "subscribers",
-          status: "DRAFT",
-          totalRecipients: 156,
-          deliveredCount: 0,
-          failedCount: 0,
-          createdAt: "2024-01-15T14:00:00Z",
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchBroadcasts(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      setBroadcasts(mockBroadcasts);
+  const fetchBroadcasts = async (businessId: string) => {
+    try {
+      const data = await api.get<Broadcast[]>(`/businesses/${businessId}/broadcasts`);
+      setBroadcasts(data);
     } catch (error) {
       console.error("Failed to fetch broadcasts:", error);
     } finally {
@@ -90,48 +66,47 @@ export default function BroadcastPage() {
     }
   };
 
-  const handleCreateBroadcast = () => {
-    if (!newBroadcast.name || !newBroadcast.message) return;
+  const handleCreateBroadcast = async () => {
+    if (!businessId || !newBroadcast.name || !newBroadcast.message) return;
 
-    const broadcast: Broadcast = {
-      id: Date.now().toString(),
-      name: newBroadcast.name,
-      message: newBroadcast.message,
-      audience: newBroadcast.audience,
-      status: newBroadcast.scheduledAt ? "SCHEDULED" : "DRAFT",
-      scheduledAt: newBroadcast.scheduledAt || undefined,
-      totalRecipients: 0,
-      deliveredCount: 0,
-      failedCount: 0,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const broadcast = await api.post<Broadcast>(`/businesses/${businessId}/broadcasts`, {
+        name: newBroadcast.name,
+        message: newBroadcast.message,
+        audience: newBroadcast.audience,
+        scheduledAt: newBroadcast.scheduledAt || undefined,
+      });
 
-    setBroadcasts([broadcast, ...broadcasts]);
-    setNewBroadcast({ name: "", message: "", audience: "all", scheduledAt: "" });
-    setIsCreating(false);
+      setBroadcasts([broadcast, ...broadcasts]);
+      setNewBroadcast({ name: "", message: "", audience: "all", scheduledAt: "" });
+      setIsCreating(false);
+    } catch (error) {
+      console.error("Failed to create broadcast:", error);
+    }
   };
 
-  const sendBroadcast = (id: string) => {
-    setBroadcasts(broadcasts.map(b => 
-      b.id === id ? { ...b, status: "SENDING" as const } : b
-    ));
+  const sendBroadcast = async (id: string) => {
+    if (!businessId) return;
 
-    // Simulate sending
-    setTimeout(() => {
-      setBroadcasts(broadcasts.map(b => 
-        b.id === id ? { 
-          ...b, 
-          status: "SENT" as const,
-          sentAt: new Date().toISOString(),
-          deliveredCount: b.totalRecipients - Math.floor(b.totalRecipients * 0.05),
-          failedCount: Math.floor(b.totalRecipients * 0.05),
-        } : b
+    try {
+      await api.post(`/businesses/${businessId}/broadcasts/${id}/send`);
+      setBroadcasts(broadcasts.map(b =>
+        b.id === id ? { ...b, status: "SENDING" as const } : b
       ));
-    }, 2000);
+    } catch (error) {
+      console.error("Failed to send broadcast:", error);
+    }
   };
 
-  const deleteBroadcast = (id: string) => {
-    setBroadcasts(broadcasts.filter(b => b.id !== id));
+  const deleteBroadcast = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/broadcasts/${id}`);
+      setBroadcasts(broadcasts.filter(b => b.id !== id));
+    } catch (error) {
+      console.error("Failed to delete broadcast:", error);
+    }
   };
 
   const getStatusColor = (status: string) => {
