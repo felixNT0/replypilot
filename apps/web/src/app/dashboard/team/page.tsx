@@ -30,6 +30,7 @@ export default function TeamPage() {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newInvite, setNewInvite] = useState({
     email: "",
@@ -41,105 +42,88 @@ export default function TeamPage() {
       router.push("/login");
       return;
     }
-    fetchData();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchData = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockMembers: TeamMember[] = [
-        {
-          id: "1",
-          name: "John Doe",
-          email: "john@company.com",
-          role: "ADMIN",
-          status: "ACTIVE",
-          lastActive: "2024-01-15T10:30:00Z",
-          conversationsHandled: 145,
-        },
-        {
-          id: "2",
-          name: "Jane Smith",
-          email: "jane@company.com",
-          role: "AGENT",
-          status: "ACTIVE",
-          lastActive: "2024-01-15T09:15:00Z",
-          conversationsHandled: 89,
-        },
-        {
-          id: "3",
-          name: "Bob Johnson",
-          email: "bob@company.com",
-          role: "AGENT",
-          status: "ACTIVE",
-          lastActive: "2024-01-14T16:45:00Z",
-          conversationsHandled: 67,
-        },
-        {
-          id: "4",
-          name: "Alice Brown",
-          email: "alice@company.com",
-          role: "VIEWER",
-          status: "INACTIVE",
-          lastActive: "2024-01-10T14:20:00Z",
-          conversationsHandled: 0,
-        },
-      ];
-
-      const mockInvites: Invite[] = [
-        {
-          id: "1",
-          email: "newagent@company.com",
-          role: "AGENT",
-          status: "PENDING",
-          createdAt: "2024-01-15T08:00:00Z",
-        },
-        {
-          id: "2",
-          email: "viewer@company.com",
-          role: "VIEWER",
-          status: "PENDING",
-          createdAt: "2024-01-14T12:00:00Z",
-        },
-      ];
-
-      setMembers(mockMembers);
-      setInvites(mockInvites);
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchData(businesses[0].id);
+      }
     } catch (error) {
-      console.error("Failed to fetch team data:", error);
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
+
+  const fetchData = async (businessId: string) => {
+    try {
+      const [membersData, invitesData] = await Promise.all([
+        api.get<TeamMember[]>(`/businesses/${businessId}/team/members`),
+        api.get<Invite[]>(`/businesses/${businessId}/team/invites`),
+      ]);
+      setMembers(membersData);
+      setInvites(invitesData);
+    } catch (error) {
+      console.error("Failed to fetch data:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleInvite = () => {
-    if (!newInvite.email) return;
+  const handleInvite = async () => {
+    if (!businessId || !newInvite.email) return;
 
-    const invite: Invite = {
-      id: Date.now().toString(),
-      email: newInvite.email,
-      role: newInvite.role,
-      status: "PENDING",
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const invite = await api.post<Invite>(`/businesses/${businessId}/team/invites`, {
+        email: newInvite.email,
+        role: newInvite.role,
+      });
 
-    setInvites([...invites, invite]);
-    setNewInvite({ email: "", role: "AGENT" });
-    setIsAdding(false);
+      setInvites([...invites, invite]);
+      setNewInvite({ email: "", role: "AGENT" });
+      setIsAdding(false);
+    } catch (error) {
+      console.error("Failed to create invite:", error);
+    }
   };
 
-  const updateRole = (memberId: string, newRole: TeamMember["role"]) => {
-    setMembers(members.map(m => 
-      m.id === memberId ? { ...m, role: newRole } : m
-    ));
+  const updateRole = async (memberId: string, newRole: TeamMember["role"]) => {
+    if (!businessId) return;
+
+    try {
+      const updated = await api.put<TeamMember>(`/businesses/${businessId}/team/members/${memberId}`, {
+        role: newRole,
+      });
+
+      setMembers(members.map(m => m.id === memberId ? updated : m));
+    } catch (error) {
+      console.error("Failed to update role:", error);
+    }
   };
 
-  const removeMember = (memberId: string) => {
-    setMembers(members.filter(m => m.id !== memberId));
+  const removeMember = async (memberId: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/team/members/${memberId}`);
+      setMembers(members.filter(m => m.id !== memberId));
+    } catch (error) {
+      console.error("Failed to remove member:", error);
+    }
   };
 
-  const cancelInvite = (inviteId: string) => {
-    setInvites(invites.filter(i => i.id !== inviteId));
+  const cancelInvite = async (inviteId: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/team/invites/${inviteId}`);
+      setInvites(invites.filter(i => i.id !== inviteId));
+    } catch (error) {
+      console.error("Failed to cancel invite:", error);
+    }
   };
 
   const getRoleBadgeColor = (role: string) => {
