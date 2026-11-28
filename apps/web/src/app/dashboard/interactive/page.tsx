@@ -23,6 +23,7 @@ export default function InteractivePage() {
   const router = useRouter();
   const [messages, setMessages] = useState<InteractiveMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newMessage, setNewMessage] = useState({
     name: "",
@@ -39,49 +40,26 @@ export default function InteractivePage() {
       router.push("/login");
       return;
     }
-    fetchMessages();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchMessages = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockMessages: InteractiveMessage[] = [
-        {
-          id: "1",
-          name: "Product Selection",
-          type: "buttons",
-          content: "Which product would you like to learn more about?",
-          buttons: [
-            { id: "1", title: "Product A", type: "reply" },
-            { id: "2", title: "Product B", type: "reply" },
-            { id: "3", title: "Product C", type: "reply" },
-          ],
-          createdAt: "2024-01-15T10:00:00Z",
-        },
-        {
-          id: "2",
-          name: "Menu Options",
-          type: "list",
-          content: "Please select an option from the menu below:",
-          listItems: [
-            { id: "1", title: "Sales", description: "Talk to our sales team" },
-            { id: "2", title: "Support", description: "Get technical support" },
-            { id: "3", title: "Billing", description: "Billing and payments" },
-          ],
-          createdAt: "2024-01-14T14:30:00Z",
-        },
-        {
-          id: "3",
-          name: "Visit Website",
-          type: "cta",
-          content: "Visit our website to learn more about our services",
-          ctaUrl: "https://example.com",
-          ctaTitle: "Visit Website",
-          createdAt: "2024-01-13T09:15:00Z",
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchMessages(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      setMessages(mockMessages);
+  const fetchMessages = async (businessId: string) => {
+    try {
+      const data = await api.get<InteractiveMessage[]>(`/businesses/${businessId}/interactive`);
+      setMessages(data);
     } catch (error) {
       console.error("Failed to fetch messages:", error);
     } finally {
@@ -89,36 +67,45 @@ export default function InteractivePage() {
     }
   };
 
-  const handleCreateMessage = () => {
-    if (!newMessage.name || !newMessage.content) return;
+  const handleCreateMessage = async () => {
+    if (!businessId || !newMessage.name || !newMessage.content) return;
 
-    const message: InteractiveMessage = {
-      id: Date.now().toString(),
-      name: newMessage.name,
-      type: newMessage.type,
-      content: newMessage.content,
-      buttons: newMessage.type === "buttons" ? newMessage.buttons : undefined,
-      listItems: newMessage.type === "list" ? newMessage.listItems : undefined,
-      ctaUrl: newMessage.type === "cta" ? newMessage.ctaUrl : undefined,
-      ctaTitle: newMessage.type === "cta" ? newMessage.ctaTitle : undefined,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const message = await api.post<InteractiveMessage>(`/businesses/${businessId}/interactive`, {
+        name: newMessage.name,
+        type: newMessage.type,
+        content: newMessage.content,
+        buttons: newMessage.type === "buttons" ? JSON.stringify(newMessage.buttons) : undefined,
+        listItems: newMessage.type === "list" ? JSON.stringify(newMessage.listItems) : undefined,
+        ctaUrl: newMessage.type === "cta" ? newMessage.ctaUrl : undefined,
+        ctaTitle: newMessage.type === "cta" ? newMessage.ctaTitle : undefined,
+      });
 
-    setMessages([message, ...messages]);
-    setNewMessage({
-      name: "",
-      type: "buttons",
-      content: "",
-      buttons: [{ id: "1", title: "Option 1", type: "reply" }],
-      listItems: [{ id: "1", title: "Item 1", description: "" }],
-      ctaUrl: "",
-      ctaTitle: "",
-    });
-    setIsCreating(false);
+      setMessages([message, ...messages]);
+      setNewMessage({
+        name: "",
+        type: "buttons",
+        content: "",
+        buttons: [{ id: "1", title: "Option 1", type: "reply" }],
+        listItems: [{ id: "1", title: "Item 1", description: "" }],
+        ctaUrl: "",
+        ctaTitle: "",
+      });
+      setIsCreating(false);
+    } catch (error) {
+      console.error("Failed to create message:", error);
+    }
   };
 
-  const deleteMessage = (id: string) => {
-    setMessages(messages.filter(m => m.id !== id));
+  const deleteMessage = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/interactive/${id}`);
+      setMessages(messages.filter(m => m.id !== id));
+    } catch (error) {
+      console.error("Failed to delete message:", error);
+    }
   };
 
   const addButton = () => {
