@@ -30,6 +30,7 @@ export default function AutoRepliesPage() {
   const [faqs, setFAQs] = useState<FAQ[]>([]);
   const [activeTab, setActiveTab] = useState<"replies" | "faqs">("replies");
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [newReply, setNewReply] = useState({
     keyword: "",
@@ -47,65 +48,30 @@ export default function AutoRepliesPage() {
       router.push("/login");
       return;
     }
-    fetchData();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchData = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockReplies: AutoReply[] = [
-        {
-          id: "1",
-          keyword: "hello",
-          response: "Hi there! How can I help you today?",
-          isActive: true,
-          matchType: "contains",
-          createdAt: "2024-01-01",
-        },
-        {
-          id: "2",
-          keyword: "price",
-          response: "Our prices vary by product. What are you looking for?",
-          isActive: true,
-          matchType: "contains",
-          createdAt: "2024-01-02",
-        },
-        {
-          id: "3",
-          keyword: "hours",
-          response: "We're open Monday-Friday 9AM-5PM, Saturday 10AM-3PM.",
-          isActive: false,
-          matchType: "exact",
-          createdAt: "2024-01-03",
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchData(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      const mockFAQs: FAQ[] = [
-        {
-          id: "1",
-          question: "What are your business hours?",
-          answer: "We're open Monday-Friday 9AM-5PM, Saturday 10AM-3PM.",
-          category: "general",
-          isActive: true,
-        },
-        {
-          id: "2",
-          question: "How do I track my order?",
-          answer: "You can track your order using the tracking number we send you via email.",
-          category: "orders",
-          isActive: true,
-        },
-        {
-          id: "3",
-          question: "What is your return policy?",
-          answer: "We offer a 30-day return policy for all unused items in original packaging.",
-          category: "policy",
-          isActive: true,
-        },
-      ];
-
-      setAutoReplies(mockReplies);
-      setFAQs(mockFAQs);
+  const fetchData = async (businessId: string) => {
+    try {
+      const [replies, faqs] = await Promise.all([
+        api.get<AutoReply[]>(`/businesses/${businessId}/auto-replies`),
+        api.get<FAQ[]>(`/businesses/${businessId}/faqs`),
+      ]);
+      setAutoReplies(replies);
+      setFAQs(faqs);
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -113,57 +79,96 @@ export default function AutoRepliesPage() {
     }
   };
 
-  const handleAddReply = () => {
-    if (!newReply.keyword || !newReply.response) return;
+  const handleAddReply = async () => {
+    if (!businessId || !newReply.keyword || !newReply.response) return;
 
-    const reply: AutoReply = {
-      id: Date.now().toString(),
-      keyword: newReply.keyword,
-      response: newReply.response,
-      isActive: true,
-      matchType: newReply.matchType,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      const reply = await api.post<AutoReply>(`/businesses/${businessId}/auto-replies`, {
+        keyword: newReply.keyword,
+        response: newReply.response,
+        matchType: newReply.matchType,
+      });
 
-    setAutoReplies([...autoReplies, reply]);
-    setNewReply({ keyword: "", response: "", matchType: "contains" });
-    setIsAdding(false);
+      setAutoReplies([...autoReplies, reply]);
+      setNewReply({ keyword: "", response: "", matchType: "contains" });
+      setIsAdding(false);
+    } catch (error) {
+      console.error("Failed to add auto-reply:", error);
+    }
   };
 
-  const handleAddFAQ = () => {
-    if (!newFAQ.question || !newFAQ.answer) return;
+  const handleAddFAQ = async () => {
+    if (!businessId || !newFAQ.question || !newFAQ.answer) return;
 
-    const faq: FAQ = {
-      id: Date.now().toString(),
-      question: newFAQ.question,
-      answer: newFAQ.answer,
-      category: newFAQ.category,
-      isActive: true,
-    };
+    try {
+      const faq = await api.post<FAQ>(`/businesses/${businessId}/faqs`, {
+        question: newFAQ.question,
+        answer: newFAQ.answer,
+        category: newFAQ.category,
+      });
 
-    setFAQs([...faqs, faq]);
-    setNewFAQ({ question: "", answer: "", category: "general" });
-    setIsAdding(false);
+      setFAQs([...faqs, faq]);
+      setNewFAQ({ question: "", answer: "", category: "general" });
+      setIsAdding(false);
+    } catch (error) {
+      console.error("Failed to add FAQ:", error);
+    }
   };
 
-  const toggleReplyStatus = (id: string) => {
-    setAutoReplies(autoReplies.map(r => 
-      r.id === id ? { ...r, isActive: !r.isActive } : r
-    ));
+  const toggleReplyStatus = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      const reply = autoReplies.find(r => r.id === id);
+      if (!reply) return;
+
+      const updated = await api.put<AutoReply>(`/businesses/${businessId}/auto-replies/${id}`, {
+        isActive: !reply.isActive,
+      });
+
+      setAutoReplies(autoReplies.map(r => r.id === id ? updated : r));
+    } catch (error) {
+      console.error("Failed to toggle reply status:", error);
+    }
   };
 
-  const toggleFAQStatus = (id: string) => {
-    setFAQs(faqs.map(f => 
-      f.id === id ? { ...f, isActive: !f.isActive } : f
-    ));
+  const toggleFAQStatus = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      const faq = faqs.find(f => f.id === id);
+      if (!faq) return;
+
+      const updated = await api.put<FAQ>(`/businesses/${businessId}/faqs/${id}`, {
+        isActive: !faq.isActive,
+      });
+
+      setFAQs(faqs.map(f => f.id === id ? updated : f));
+    } catch (error) {
+      console.error("Failed to toggle FAQ status:", error);
+    }
   };
 
-  const deleteReply = (id: string) => {
-    setAutoReplies(autoReplies.filter(r => r.id !== id));
+  const deleteReply = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/auto-replies/${id}`);
+      setAutoReplies(autoReplies.filter(r => r.id !== id));
+    } catch (error) {
+      console.error("Failed to delete auto-reply:", error);
+    }
   };
 
-  const deleteFAQ = (id: string) => {
-    setFAQs(faqs.filter(f => f.id !== id));
+  const deleteFAQ = async (id: string) => {
+    if (!businessId) return;
+
+    try {
+      await api.delete(`/businesses/${businessId}/faqs/${id}`);
+      setFAQs(faqs.filter(f => f.id !== id));
+    } catch (error) {
+      console.error("Failed to delete FAQ:", error);
+    }
   };
 
   if (loading) {

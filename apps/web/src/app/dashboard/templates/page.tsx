@@ -53,34 +53,8 @@ export default function TemplatesPage() {
 
   const fetchTemplates = async (bid: string) => {
     try {
-      // Mock data - in real implementation, this would come from API
-      const mockTemplates: MessageTemplate[] = [
-        {
-          id: "1",
-          name: "Welcome Message",
-          category: "greetings",
-          content: "Hello! Welcome to our business. How can I help you today?",
-          variables: ["name"],
-          createdAt: "2024-01-01",
-        },
-        {
-          id: "2",
-          name: "Order Confirmation",
-          category: "orders",
-          content: "Your order #{{orderId}} has been confirmed. We'll notify you when it ships.",
-          variables: ["orderId"],
-          createdAt: "2024-01-02",
-        },
-        {
-          id: "3",
-          name: "FAQ - Shipping",
-          category: "faq",
-          content: "We ship to all locations. Standard shipping takes 3-5 business days.",
-          variables: [],
-          createdAt: "2024-01-03",
-        },
-      ];
-      setTemplates(mockTemplates);
+      const data = await api.get<MessageTemplate[]>(`/businesses/${bid}/templates`);
+      setTemplates(data);
     } catch (error) {
       console.error("Failed to fetch templates:", error);
     } finally {
@@ -92,16 +66,14 @@ export default function TemplatesPage() {
     if (!businessId || !newTemplate.name || !newTemplate.content) return;
 
     try {
-      // In real implementation, this would call API
-      const template: MessageTemplate = {
-        id: Date.now().toString(),
+      const variables = newTemplate.variables.split(",").map(v => v.trim()).filter(v => v);
+      const template = await api.post<MessageTemplate>(`/businesses/${businessId}/templates`, {
         name: newTemplate.name,
         category: newTemplate.category,
         content: newTemplate.content,
-        variables: newTemplate.variables.split(",").map(v => v.trim()).filter(v => v),
-        createdAt: new Date().toISOString(),
-      };
-      
+        variables,
+      });
+
       setTemplates([...templates, template]);
       setNewTemplate({ name: "", category: "general", content: "", variables: "" });
       setIsAdding(false);
@@ -111,8 +83,10 @@ export default function TemplatesPage() {
   };
 
   const deleteTemplate = async (id: string) => {
+    if (!businessId) return;
+
     try {
-      // In real implementation, this would call API
+      await api.delete(`/businesses/${businessId}/templates/${id}`);
       setTemplates(templates.filter(t => t.id !== id));
     } catch (error) {
       console.error("Failed to delete template:", error);
