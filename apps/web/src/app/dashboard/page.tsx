@@ -198,7 +198,11 @@ export default function DashboardPage() {
             >
               Create New Business
             </Button>
-            <Button className="w-full" variant="outline" disabled>
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => router.push("/dashboard/whatsapp")}
+            >
               Configure WhatsApp
             </Button>
             <Button className="w-full" variant="outline" disabled>
