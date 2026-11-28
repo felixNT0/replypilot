@@ -30,6 +30,7 @@ export default function PrivacyPage() {
   const [settings, setSettings] = useState<PrivacySetting[]>([]);
   const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [newRequest, setNewRequest] = useState({
     type: "export" as "export" | "delete" | "rectify",
@@ -42,12 +43,25 @@ export default function PrivacyPage() {
       router.push("/login");
       return;
     }
-    fetchData();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchData = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchData(businesses[0].id);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
+
+  const fetchData = async (businessId: string) => {
+    try {
+      // Privacy settings are static for now, data requests come from API
       const mockSettings: PrivacySetting[] = [
         {
           id: "1",
@@ -93,77 +107,51 @@ export default function PrivacyPage() {
         },
       ];
 
-      const mockRequests: DataRequest[] = [
-        {
-          id: "1",
-          type: "export",
-          contactId: "contact-123",
-          contactName: "John Doe",
-          status: "COMPLETED",
-          requestedAt: "2024-01-14T10:00:00Z",
-          completedAt: "2024-01-14T10:30:00Z",
-        },
-        {
-          id: "2",
-          type: "delete",
-          contactId: "contact-456",
-          contactName: "Jane Smith",
-          status: "PROCESSING",
-          requestedAt: "2024-01-15T09:00:00Z",
-        },
-        {
-          id: "3",
-          type: "rectify",
-          contactId: "contact-789",
-          contactName: "Bob Johnson",
-          status: "PENDING",
-          requestedAt: "2024-01-15T11:00:00Z",
-        },
-      ];
-
+      const requestsData = await api.get<DataRequest[]>(`/businesses/${businessId}/data-requests`);
       setSettings(mockSettings);
-      setDataRequests(mockRequests);
+      setDataRequests(requestsData);
     } catch (error) {
-      console.error("Failed to fetch privacy data:", error);
+      console.error("Failed to fetch data:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCreateRequest = () => {
-    if (!newRequest.contactId || !newRequest.contactName) return;
+  const handleCreateRequest = async () => {
+    if (!businessId || !newRequest.contactId || !newRequest.contactName) return;
 
-    const request: DataRequest = {
-      id: Date.now().toString(),
-      type: newRequest.type,
-      contactId: newRequest.contactId,
-      contactName: newRequest.contactName,
-      status: "PENDING",
-      requestedAt: new Date().toISOString(),
-    };
+    try {
+      const request = await api.post<DataRequest>(`/businesses/${businessId}/data-requests`, {
+        type: newRequest.type,
+        contactId: newRequest.contactId,
+        contactName: newRequest.contactName,
+      });
 
-    setDataRequests([request, ...dataRequests]);
-    setNewRequest({ type: "export", contactId: "", contactName: "" });
-    setIsCreating(false);
+      setDataRequests([request, ...dataRequests]);
+      setNewRequest({ type: "export", contactId: "", contactName: "" });
+      setIsCreating(false);
+    } catch (error) {
+      console.error("Failed to create data request:", error);
+    }
   };
 
   const toggleSetting = (id: string) => {
-    setSettings(settings.map(s => 
+    setSettings(settings.map(s =>
       s.id === id ? { ...s, enabled: !s.enabled } : s
     ));
   };
 
-  const processRequest = (id: string) => {
-    setDataRequests(dataRequests.map(r => 
-      r.id === id ? { ...r, status: "PROCESSING" as const } : r
-    ));
+  const processRequest = async (id: string) => {
+    if (!businessId) return;
 
-    // Simulate processing
-    setTimeout(() => {
-      setDataRequests(dataRequests.map(r => 
-        r.id === id ? { ...r, status: "COMPLETED" as const, completedAt: new Date().toISOString() } : r
+    try {
+      await api.post(`/businesses/${businessId}/data-requests/${id}/process`);
+      setDataRequests(dataRequests.map(r =>
+        r.id === id ? { ...r, status: "PROCESSING" as const } : r
       ));
-    }, 2000);
+    } catch (error) {
+      console.error("Failed to process request:", error);
+    }
   };
 
   const getCategoryIcon = (category: string) => {
@@ -393,7 +381,7 @@ export default function PrivacyPage() {
                 Data Subject Rights
               </h4>
               <p>
-                Under GDPR, individuals have the right to access, rectify, erase, restrict processing, 
+                Under GDPR, individuals have the right to access, rectify, erase, restrict processing,
                 and port their personal data. Use the Data Subject Requests section above to handle these requests.
               </p>
             </div>
@@ -402,7 +390,7 @@ export default function PrivacyPage() {
                 Data Retention
               </h4>
               <p>
-                Configure data retention policies to automatically delete old conversations and customer data 
+                Configure data retention policies to automatically delete old conversations and customer data
                 according to your business needs and legal requirements.
               </p>
             </div>
@@ -411,7 +399,7 @@ export default function PrivacyPage() {
                 Consent Management
               </h4>
               <p>
-                Ensure you have proper consent before collecting and processing customer data. 
+                Ensure you have proper consent before collecting and processing customer data.
                 Implement consent management tools to track and manage customer preferences.
               </p>
             </div>
@@ -420,7 +408,7 @@ export default function PrivacyPage() {
                 Data Breach Response
               </h4>
               <p>
-                In case of a data breach, you must notify the relevant supervisory authority within 72 hours 
+                In case of a data breach, you must notify the relevant supervisory authority within 72 hours
                 and inform affected individuals if the breach is likely to result in high risk.
               </p>
             </div>
