@@ -1,12 +1,13 @@
 import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
+    ForbiddenException,
+    Injectable,
+    Logger,
+    NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
+import { SendMediaMessageDto } from "./dto/send-media-message.dto";
 import { SendMessageDto } from "./dto/send-message.dto";
 
 @Injectable()
@@ -124,9 +125,11 @@ export class MessagesService {
 
     // Send through WhatsApp
     try {
+      const credentials = await this.getCredentials(businessId);
       const response = await this.whatsappService.sendTextMessage(
         conversation.contact.whatsappNumber,
         dto.content,
+        credentials,
       );
 
       const providerMessageId = response.messages?.[0]?.id;
@@ -171,6 +174,108 @@ export class MessagesService {
       this.logger.error(`Failed to send message: ${message.id}`, error);
       throw error;
     }
+  }
+
+  async sendMediaMessage(
+    conversationId: string,
+    businessId: string,
+    userId: string,
+    dto: SendMediaMessageDto,
+  ) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, businessId },
+      include: { contact: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException("Conversation not found");
+    }
+
+    if (conversation.mode === "AI") {
+      throw new ForbiddenException(
+        "Cannot send message in AI mode. Take over the conversation first.",
+      );
+    }
+
+    const mediaUrl = this.resolveMediaUrl(dto.mediaUrl);
+    const caption = dto.caption || `[${dto.type}]`;
+
+    const message = await this.prisma.message.create({
+      data: {
+        conversationId,
+        direction: "OUTGOING",
+        senderType: "HUMAN",
+        content: caption,
+        status: "PENDING",
+        sentById: userId,
+      },
+    });
+
+    try {
+      const credentials = await this.getCredentials(businessId);
+      const response = await this.whatsappService.sendMediaMessage(
+        conversation.contact.whatsappNumber,
+        {
+          type: dto.type,
+          link: mediaUrl,
+          caption: dto.caption,
+          filename: dto.filename,
+        },
+        credentials,
+      );
+
+      await this.prisma.message.update({
+        where: { id: message.id },
+        data: {
+          providerMessageId: response.messages?.[0]?.id,
+          status: "SENT",
+          sentAt: new Date(),
+        },
+      });
+
+      return this.prisma.message.findUnique({ where: { id: message.id } });
+    } catch (error) {
+      await this.prisma.message.update({
+        where: { id: message.id },
+        data: {
+          status: "FAILED",
+          failedAt: new Date(),
+          failureReason:
+            error instanceof Error ? error.message : "Unknown error",
+        },
+      });
+      this.logger.error(`Failed to send media message: ${message.id}`, error);
+      throw error;
+    }
+  }
+
+  private resolveMediaUrl(url: string): string {
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return url;
+    }
+    const base =
+      process.env.PUBLIC_API_URL ||
+      process.env.API_PUBLIC_URL ||
+      `http://localhost:${process.env.PORT || 3002}`;
+    return `${base}${url.startsWith("/") ? "" : "/"}${url}`;
+  }
+
+  private async getCredentials(businessId: string) {
+    const account = await this.prisma.whatsAppAccount.findFirst({
+      where: { businessId, isActive: true },
+    });
+
+    if (!account) {
+      return undefined;
+    }
+
+    return {
+      phoneNumberId: account.phoneNumberId,
+      accessToken: account.accessToken,
+      apiVersion: account.apiVersion,
+    };
   }
 
   async updateStatus(providerMessageId: string, status: string) {

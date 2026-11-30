@@ -3,39 +3,131 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+interface WhatsAppAccount {
+  id: string;
+  phoneNumberId: string;
+  businessAccountId: string;
+  apiVersion: string;
+  isActive: boolean;
+  accessToken?: string;
+  hasCredentials?: boolean;
+}
+
+const emptyForm = {
+  phoneNumberId: "",
+  businessAccountId: "",
+  accessToken: "",
+  verifyToken: "",
+  apiVersion: "v20.0",
+};
 
 export default function WhatsAppConfigPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [businessId, setBusinessId] = useState<string | null>(null);
+  const [account, setAccount] = useState<WhatsAppAccount | null>(null);
+  const [form, setForm] = useState(emptyForm);
 
-  const handleTestConnection = async () => {
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/login");
+      return;
+    }
+    if (user) {
+      fetchBusiness();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user, router]);
+
+  const fetchBusiness = async () => {
+    try {
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchAccount(businesses[0].id);
+      }
+    } catch (err) {
+      console.error("Failed to fetch businesses:", err);
+    } finally {
+      setPageLoading(false);
+    }
+  };
+
+  const fetchAccount = async (bid: string) => {
+    try {
+      const data = await api.get<WhatsAppAccount>(
+        `/businesses/${bid}/whatsapp/account`,
+      );
+      setAccount(data);
+      setForm((f) => ({
+        ...f,
+        phoneNumberId: data.phoneNumberId || "",
+        businessAccountId: data.businessAccountId || "",
+        apiVersion: data.apiVersion || "v20.0",
+      }));
+    } catch {
+      setAccount(null);
+    }
+  };
+
+  const handleConnect = async () => {
+    if (!businessId) return;
     setLoading(true);
     setMessage("");
     setError("");
 
     try {
-      // Simulate API call to test WhatsApp connection
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setMessage("WhatsApp connection test completed. Check your WhatsApp Business account.");
+      const payload: Record<string, string> = {
+        phoneNumberId: form.phoneNumberId,
+        businessAccountId: form.businessAccountId,
+        apiVersion: form.apiVersion,
+      };
+      if (form.accessToken) payload.accessToken = form.accessToken;
+      if (form.verifyToken) payload.verifyToken = form.verifyToken;
+
+      const method = account ? "put" : "post";
+      const data = await api[method]<WhatsAppAccount>(
+        `/businesses/${businessId}/whatsapp/account`,
+        payload,
+      );
+      setAccount(data);
+      setMessage(
+        account
+          ? "WhatsApp account updated successfully."
+          : "WhatsApp account connected successfully.",
+      );
     } catch (err: any) {
-      setError(err.message || "Connection test failed");
+      setError(err.message || "Failed to save WhatsApp account");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/login");
+  const handleDisconnect = async () => {
+    if (!businessId) return;
+    setLoading(true);
+    setError("");
+    try {
+      await api.delete(`/businesses/${businessId}/whatsapp/account`);
+      setAccount(null);
+      setForm(emptyForm);
+      setMessage("WhatsApp account disconnected.");
+    } catch (err: any) {
+      setError(err.message || "Failed to disconnect");
+    } finally {
+      setLoading(false);
     }
-  }, [authLoading, user, router]);
+  };
 
-  if (authLoading || !user) {
+  if (authLoading || pageLoading || !user) {
     return null;
   }
 
@@ -70,7 +162,7 @@ export default function WhatsAppConfigPage() {
             WhatsApp Business Integration
           </h2>
           <p className="mt-2 text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-            Configure your WhatsApp Business API connection
+            Connect your WhatsApp Business account to send and receive messages
           </p>
         </div>
 
@@ -97,12 +189,123 @@ export default function WhatsAppConfigPage() {
                 <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
                   WhatsApp Business API
                 </p>
-                <p className="text-sm font-medium text-whatsapp-green-dark dark:text-whatsapp-green">
-                  Configured via environment variables
+                <p
+                  className={`text-sm font-medium ${
+                    account?.isActive
+                      ? "text-whatsapp-green-dark dark:text-whatsapp-green"
+                      : "text-whatsapp-gray dark:text-whatsapp-dark-secondary-text"
+                  }`}
+                >
+                  {account?.isActive
+                    ? `Connected — ${account.phoneNumberId}`
+                    : "Not connected"}
                 </p>
               </div>
-              <Button onClick={handleTestConnection} disabled={loading}>
-                {loading ? "Testing..." : "Test Connection"}
+              {account && (
+                <Button
+                  variant="outline"
+                  onClick={handleDisconnect}
+                  disabled={loading}
+                >
+                  Disconnect
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Account Credentials */}
+          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
+            <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
+              {account ? "Update Credentials" : "Connect Account"}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
+                  Phone Number ID *
+                </label>
+                <Input
+                  value={form.phoneNumberId}
+                  onChange={(e) =>
+                    setForm({ ...form, phoneNumberId: e.target.value })
+                  }
+                  placeholder="e.g. 123456789012345"
+                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary border-whatsapp-border dark:border-whatsapp-dark-border"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
+                  Business Account ID *
+                </label>
+                <Input
+                  value={form.businessAccountId}
+                  onChange={(e) =>
+                    setForm({ ...form, businessAccountId: e.target.value })
+                  }
+                  placeholder="e.g. 987654321098765"
+                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary border-whatsapp-border dark:border-whatsapp-dark-border"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
+                  Access Token{" "}
+                  {account?.hasCredentials ? "(leave blank to keep)" : "*"}
+                </label>
+                <Input
+                  type="password"
+                  value={form.accessToken}
+                  onChange={(e) =>
+                    setForm({ ...form, accessToken: e.target.value })
+                  }
+                  placeholder={
+                    account?.hasCredentials
+                      ? `Current: ${account.accessToken}`
+                      : "Permanent access token"
+                  }
+                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary border-whatsapp-border dark:border-whatsapp-dark-border"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
+                  API Version
+                </label>
+                <Input
+                  value={form.apiVersion}
+                  onChange={(e) =>
+                    setForm({ ...form, apiVersion: e.target.value })
+                  }
+                  placeholder="v20.0"
+                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary border-whatsapp-border dark:border-whatsapp-dark-border"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
+                  Verify Token (for webhook verification)
+                </label>
+                <Input
+                  value={form.verifyToken}
+                  onChange={(e) =>
+                    setForm({ ...form, verifyToken: e.target.value })
+                  }
+                  placeholder="A secret string you choose"
+                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary border-whatsapp-border dark:border-whatsapp-dark-border"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button
+                onClick={handleConnect}
+                disabled={
+                  loading ||
+                  !form.phoneNumberId ||
+                  !form.businessAccountId ||
+                  (!account?.hasCredentials && !form.accessToken)
+                }
+              >
+                {loading
+                  ? "Saving..."
+                  : account
+                    ? "Update Account"
+                    : "Connect Account"}
               </Button>
             </div>
           </div>
@@ -110,117 +313,43 @@ export default function WhatsAppConfigPage() {
           {/* Configuration Instructions */}
           <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
             <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
-              Configuration Instructions
+              Setup Instructions
             </h3>
             <div className="space-y-4 text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
               <div>
                 <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-2">
-                  1. WhatsApp Business Account Setup
+                  1. Get API Credentials
                 </h4>
                 <p>
-                  Ensure you have a WhatsApp Business Account and API access. Visit the{" "}
+                  In the{" "}
                   <a
                     href="https://developers.facebook.com/docs/whatsapp"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-whatsapp-green-dark dark:text-whatsapp-green hover:underline"
                   >
-                    WhatsApp Business API documentation
+                    Meta for Developers
                   </a>{" "}
-                  for setup instructions.
+                  portal, create a WhatsApp Business app, add a phone number,
+                  and generate a permanent access token.
                 </p>
               </div>
               <div>
                 <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-2">
-                  2. Environment Variables
+                  2. Configure Webhook
                 </h4>
                 <p>
-                  Configure the following environment variables in your .env file:
+                  Set the webhook callback URL to your API endpoint and use
+                  your verify token:
                 </p>
-                <ul className="list-disc list-inside mt-2 space-y-1">
-                  <li>WHATSAPP_ACCESS_TOKEN - Your WhatsApp API access token</li>
-                  <li>WHATSAPP_PHONE_NUMBER_ID - Your WhatsApp phone number ID</li>
-                  <li>WHATSAPP_BUSINESS_ACCOUNT_ID - Your WhatsApp Business Account ID</li>
-                  <li>WHATSAPP_API_VERSION - API version (default: v20.0)</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-2">
-                  3. Webhook Setup
-                </h4>
-                <p>
-                  Configure your webhook URL in the WhatsApp Business settings to receive
-                  incoming messages. The webhook endpoint is available at{" "}
-                  <code className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary px-2 py-1 rounded text-xs">
-                    /webhooks/whatsapp
-                  </code>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Required Credentials */}
-          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
-            <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
-              Required Credentials
-            </h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
-                  WhatsApp Access Token
-                </label>
-                <Input
-                  type="password"
-                  placeholder="Configured in environment variables"
-                  disabled
-                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
-                  Phone Number ID
-                </label>
-                <Input
-                  placeholder="Configured in environment variables"
-                  disabled
-                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-1">
-                  Business Account ID
-                </label>
-                <Input
-                  placeholder="Configured in environment variables"
-                  disabled
-                  className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary"
-                />
-              </div>
-            </div>
-            <p className="mt-4 text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-              These credentials are configured via environment variables for security. Contact
-              your administrator to update them.
-            </p>
-          </div>
-
-          {/* Webhook Information */}
-          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border">
-            <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
-              Webhook Information
-            </h3>
-            <div className="space-y-2 text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-              <p>
-                <strong>Webhook URL:</strong>{" "}
-                <code className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary px-2 py-1 rounded text-xs">
-                  http://localhost:3002/webhooks/whatsapp
+                <code className="block mt-2 bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary px-3 py-2 rounded text-xs">
+                  https://your-domain.com/webhooks/whatsapp
                 </code>
-              </p>
-              <p>
-                <strong>Verify Token:</strong> Configure in META_VERIFY_TOKEN environment variable
-              </p>
-              <p>
-                <strong>App Secret:</strong> Configure in META_APP_SECRET environment variable
-              </p>
+                <p className="mt-2">
+                  Subscribe to the <code>messages</code> field to receive
+                  inbound messages.
+                </p>
+              </div>
             </div>
           </div>
         </div>

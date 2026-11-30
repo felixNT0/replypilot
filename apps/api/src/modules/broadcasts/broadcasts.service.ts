@@ -4,6 +4,7 @@ import {
     Logger,
     NotFoundException
 } from "@nestjs/common";
+import { Cron } from "@nestjs/schedule";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateBroadcastDto } from "./dto/create-broadcast.dto";
@@ -101,6 +102,43 @@ export class BroadcastsService {
       throw new NotFoundException("Broadcast not found");
     }
 
+    const recipientCount = await this.startDelivery(broadcast);
+
+    return {
+      message: "Broadcast sending started",
+      totalRecipients: recipientCount,
+    };
+  }
+
+  @Cron("* * * * *")
+  async processScheduledBroadcasts() {
+    const due = await this.prisma.broadcast.findMany({
+      where: {
+        status: "SCHEDULED",
+        scheduledAt: { lte: new Date() },
+      },
+      take: 10,
+    });
+
+    for (const broadcast of due) {
+      try {
+        this.logger.log(`Processing scheduled broadcast: ${broadcast.id}`);
+        await this.startDelivery(broadcast);
+      } catch (error) {
+        this.logger.error(
+          `Failed to process scheduled broadcast ${broadcast.id}`,
+          error,
+        );
+      }
+    }
+  }
+
+  private async startDelivery(broadcast: {
+    id: string;
+    businessId: string;
+    status: string;
+    audience: string;
+  }) {
     if (broadcast.status === "SENDING" || broadcast.status === "SENT") {
       throw new BadRequestException(
         `Broadcast cannot be sent in status: ${broadcast.status}`,
@@ -108,23 +146,34 @@ export class BroadcastsService {
     }
 
     const account = await this.prisma.whatsAppAccount.findFirst({
-      where: { businessId, isActive: true },
+      where: { businessId: broadcast.businessId, isActive: true },
     });
 
     if (!account) {
+      await this.prisma.broadcast.update({
+        where: { id: broadcast.id },
+        data: { status: "FAILED" },
+      });
       throw new BadRequestException(
         "No active WhatsApp account configured for this business",
       );
     }
 
-    const contacts = await this.resolveAudience(businessId, broadcast.audience);
+    const contacts = await this.resolveAudience(
+      broadcast.businessId,
+      broadcast.audience,
+    );
 
     if (contacts.length === 0) {
+      await this.prisma.broadcast.update({
+        where: { id: broadcast.id },
+        data: { status: "FAILED" },
+      });
       throw new BadRequestException("No recipients found for this audience");
     }
 
     await this.prisma.broadcast.update({
-      where: { id: broadcastId },
+      where: { id: broadcast.id },
       data: {
         status: "SENDING",
         totalRecipients: contacts.length,
@@ -133,24 +182,21 @@ export class BroadcastsService {
       },
     });
 
-    this.deliverBroadcast(broadcast.id, businessId, contacts, {
+    this.deliverBroadcast(broadcast.id, broadcast.businessId, contacts, {
       phoneNumberId: account.phoneNumberId,
       accessToken: account.accessToken,
       apiVersion: account.apiVersion,
     }).catch((error) => {
-      this.logger.error(`Broadcast ${broadcastId} delivery failed`, error);
+      this.logger.error(`Broadcast ${broadcast.id} delivery failed`, error);
       this.prisma.broadcast
         .update({
-          where: { id: broadcastId },
+          where: { id: broadcast.id },
           data: { status: "FAILED" },
         })
         .catch(() => undefined);
     });
 
-    return {
-      message: "Broadcast sending started",
-      totalRecipients: contacts.length,
-    };
+    return contacts.length;
   }
 
   private async resolveAudience(businessId: string, audience: string) {

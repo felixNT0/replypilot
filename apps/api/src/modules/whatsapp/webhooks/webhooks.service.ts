@@ -2,7 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import * as crypto from "crypto";
 import { Request, Response } from "express";
 import { PrismaService } from "../../../common/prisma/prisma.service";
+import { AiService } from "../../ai/ai.service";
+import { AutoRepliesService } from "../../auto-replies/auto-replies.service";
 import { RoutingService } from "../../routing/routing.service";
+import { WebsocketsGateway } from "../../websockets/websockets.gateway";
+import { WhatsAppService } from "../whatsapp.service";
 
 @Injectable()
 export class WebhooksService {
@@ -11,6 +15,10 @@ export class WebhooksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly routingService: RoutingService,
+    private readonly whatsappService: WhatsAppService,
+    private readonly aiService: AiService,
+    private readonly autoRepliesService: AutoRepliesService,
+    private readonly websocketsGateway: WebsocketsGateway,
   ) {}
 
   verifyWebhook(req: Request, res: Response) {
@@ -188,16 +196,60 @@ export class WebhooksService {
         });
 
         // Apply smart routing rules for text messages
+        let routedToHuman = false;
         if (content && message.type === "text") {
           try {
-            await this.routingService.applyToConversation(
-              conversation.id,
-              businessId,
-              content,
-            );
+            const routingResult =
+              await this.routingService.applyToConversation(
+                conversation.id,
+                businessId,
+                content,
+              );
+            routedToHuman = routingResult.applied === true;
           } catch (routingError) {
             this.logger.error("Routing evaluation failed", routingError);
           }
+        }
+
+        // Notify connected clients of the new inbound message
+        this.websocketsGateway.broadcastToBusiness(businessId, "new-message", {
+          conversationId: conversation.id,
+          message: {
+            id: messageId,
+            direction: "INCOMING",
+            senderType: "CUSTOMER",
+            content,
+            createdAt: timestamp,
+          },
+        });
+        this.websocketsGateway.broadcastToConversation(
+          conversation.id,
+          "new-message",
+          {
+            id: messageId,
+            direction: "INCOMING",
+            senderType: "CUSTOMER",
+            content,
+            createdAt: timestamp,
+          },
+        );
+
+        // Automated response: auto-reply keyword match, else AI generation
+        if (
+          !routedToHuman &&
+          conversation.mode === "AI" &&
+          content &&
+          message.type === "text"
+        ) {
+          this.handleAutomatedResponse(
+            conversation.id,
+            businessId,
+            phoneNumber,
+            content,
+            whatsappAccount,
+          ).catch((error) =>
+            this.logger.error("Automated response failed", error),
+          );
         }
 
         this.logger.log(
@@ -206,6 +258,104 @@ export class WebhooksService {
       }
     } catch (error) {
       this.logger.error("Error processing message event", error);
+    }
+  }
+
+  private async handleAutomatedResponse(
+    conversationId: string,
+    businessId: string,
+    phoneNumber: string,
+    content: string,
+    account: {
+      phoneNumberId: string;
+      accessToken: string;
+      apiVersion: string;
+    },
+  ) {
+    try {
+      let replyText: string | null = null;
+
+      const autoReply = await this.autoRepliesService.findMatchingReply(
+        businessId,
+        content,
+      );
+
+      if (autoReply) {
+        replyText = autoReply.response;
+        this.logger.log(
+          `Auto-reply matched for conversation ${conversationId}`,
+        );
+      } else {
+        replyText = await this.aiService.generateAutoResponse(
+          businessId,
+          conversationId,
+          content,
+        );
+      }
+
+      if (!replyText || !replyText.trim()) {
+        return;
+      }
+
+      const credentials = {
+        phoneNumberId: account.phoneNumberId,
+        accessToken: account.accessToken,
+        apiVersion: account.apiVersion,
+      };
+
+      const response = await this.whatsappService.sendTextMessage(
+        phoneNumber,
+        replyText,
+        credentials,
+      );
+
+      const providerMessageId = response.messages?.[0]?.id;
+      const sentAt = new Date();
+
+      const outgoingMessage = await this.prisma.message.create({
+        data: {
+          conversationId,
+          direction: "OUTGOING",
+          senderType: "AI",
+          content: replyText,
+          status: "SENT",
+          providerMessageId,
+          sentAt,
+        },
+      });
+
+      await this.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { updatedAt: sentAt },
+      });
+
+      const payload = {
+        id: outgoingMessage.id,
+        direction: "OUTGOING",
+        senderType: "AI",
+        content: replyText,
+        status: "SENT",
+        createdAt: sentAt,
+      };
+
+      this.websocketsGateway.broadcastToBusiness(businessId, "new-message", {
+        conversationId,
+        message: payload,
+      });
+      this.websocketsGateway.broadcastToConversation(
+        conversationId,
+        "new-message",
+        payload,
+      );
+
+      this.logger.log(
+        `Automated response sent for conversation ${conversationId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Automated response failed for conversation ${conversationId}`,
+        error,
+      );
     }
   }
 

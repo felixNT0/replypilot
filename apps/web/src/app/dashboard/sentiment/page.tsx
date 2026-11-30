@@ -48,67 +48,15 @@ export default function SentimentPage() {
 
   const fetchSentiments = async (businessId: string) => {
     try {
-      // Placeholder conversations until real message history is surfaced;
-      // sentiment/confidence are replaced by live AI analysis below.
-      const mockSentiments: SentimentData[] = [
-        {
-          id: "1",
-          contactName: "John Doe",
-          message: "This is amazing! I love the new features you added. Thank you so much!",
-          sentiment: "positive",
-          confidence: 0.95,
-          timestamp: "2024-01-15T10:30:00Z",
-          conversationId: "conv-1",
-        },
-        {
-          id: "2",
-          contactName: "Jane Smith",
-          message: "I'm not sure about this. Can you explain more?",
-          sentiment: "neutral",
-          confidence: 0.78,
-          timestamp: "2024-01-15T09:15:00Z",
-          conversationId: "conv-2",
-        },
-        {
-          id: "3",
-          contactName: "Bob Johnson",
-          message: "This is terrible! I've been waiting for hours and nothing has changed.",
-          sentiment: "negative",
-          confidence: 0.92,
-          timestamp: "2024-01-15T08:45:00Z",
-          conversationId: "conv-3",
-        },
-      ];
-
-      const enriched = await Promise.all(
-        mockSentiments.map(async (s) => {
-          const result = await analyzeMessage(businessId, s.message);
-          if (!result) return s;
-          return {
-            ...s,
-            sentiment: result.sentiment as SentimentData["sentiment"],
-            confidence: result.confidence,
-          };
-        }),
+      const data = await api.post<{ sentiments: SentimentData[] }>(
+        "/ai/conversation-sentiment",
+        { businessId, limit: 30 },
       );
-
-      setSentiments(enriched);
+      setSentiments(data.sentiments || []);
     } catch (error) {
       console.error("Failed to fetch sentiments:", error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const analyzeMessage = async (bid: string, message: string) => {
-    try {
-      return await api.post<{ sentiment: string; confidence: number }>("/ai/sentiment", {
-        businessId: bid,
-        message,
-      });
-    } catch (error) {
-      console.error("Failed to analyze sentiment:", error);
-      return null;
     }
   };
 

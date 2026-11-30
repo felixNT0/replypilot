@@ -1,23 +1,24 @@
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  UseGuards,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Post,
+    Put,
+    UseGuards,
 } from "@nestjs/common";
 import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
+    ApiBearerAuth,
+    ApiOperation,
+    ApiTags,
 } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { InteractiveService } from "./interactive.service";
 import { CreateInteractiveDto } from "./dto/create-interactive.dto";
+import { SendInteractiveDto } from "./dto/send-interactive.dto";
 import { UpdateInteractiveDto } from "./dto/update-interactive.dto";
+import { InteractiveService } from "./interactive.service";
 
 @ApiTags("interactive")
 @Controller("businesses/:businessId/interactive")
@@ -74,5 +75,16 @@ export class InteractiveController {
     @CurrentUser("id") userId: string,
   ) {
     return this.interactiveService.delete(messageId, businessId, userId);
+  }
+
+  @Post(":id/send")
+  @ApiOperation({ summary: "Send interactive message to a conversation" })
+  async sendMessage(
+    @Param("businessId") businessId: string,
+    @Param("id") messageId: string,
+    @CurrentUser("id") userId: string,
+    @Body() dto: SendInteractiveDto,
+  ) {
+    return this.interactiveService.send(messageId, businessId, userId, dto);
   }
 }

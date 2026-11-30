@@ -6,7 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { useSocket } from "@/context/socket-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 
 interface Message {
   id: string;
@@ -30,6 +30,18 @@ interface Conversation {
   lastCustomerMessageAt?: string;
 }
 
+interface InternalNote {
+  id: string;
+  content: string;
+  author: {
+    id: string;
+    email: string;
+    firstName?: string;
+    lastName?: string;
+  };
+  createdAt: string;
+}
+
 export default function InboxPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
@@ -40,6 +52,11 @@ export default function InboxPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [businessId, setBusinessId] = useState<string | null>(null);
+  const [showNotes, setShowNotes] = useState(false);
+  const [notes, setNotes] = useState<InternalNote[]>([]);
+  const [noteText, setNoteText] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) {
@@ -106,13 +123,53 @@ export default function InboxPage() {
 
   const selectConversation = async (conversation: Conversation) => {
     setSelectedConversation(conversation);
+    setShowNotes(false);
     try {
       const data = await api.get<Conversation>(
         `/businesses/${businessId}/conversations/${conversation.id}`,
       );
       setSelectedConversation(data);
+      fetchNotes(conversation.id);
     } catch (error) {
       console.error("Failed to fetch conversation details:", error);
+    }
+  };
+
+  const fetchNotes = async (conversationId: string) => {
+    if (!businessId) return;
+    try {
+      const data = await api.get<InternalNote[]>(
+        `/businesses/${businessId}/conversations/${conversationId}/notes`,
+      );
+      setNotes(data);
+    } catch (error) {
+      console.error("Failed to fetch notes:", error);
+    }
+  };
+
+  const addNote = async () => {
+    if (!selectedConversation || !noteText.trim() || !businessId) return;
+    try {
+      await api.post(
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/notes`,
+        { content: noteText.trim() },
+      );
+      setNoteText("");
+      fetchNotes(selectedConversation.id);
+    } catch (error) {
+      console.error("Failed to add note:", error);
+    }
+  };
+
+  const deleteNote = async (noteId: string) => {
+    if (!selectedConversation || !businessId) return;
+    try {
+      await api.delete(
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/notes/${noteId}`,
+      );
+      fetchNotes(selectedConversation.id);
+    } catch (error) {
+      console.error("Failed to delete note:", error);
     }
   };
 
@@ -147,6 +204,47 @@ export default function InboxPage() {
       await selectConversation(selectedConversation);
     } catch (error) {
       console.error("Failed to take over conversation:", error);
+    }
+  };
+
+  const handleMediaUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedConversation || !businessId) return;
+
+    const type = file.type.startsWith("image/")
+      ? "image"
+      : file.type.startsWith("video/")
+        ? "video"
+        : file.type.startsWith("audio/")
+          ? "audio"
+          : "document";
+
+    setUploadingMedia(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("type", type);
+      const uploaded = await api.upload<{ url: string }>(
+        `/businesses/${businessId}/media/upload`,
+        formData,
+      );
+
+      await api.post(
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/messages/send-media`,
+        {
+          mediaUrl: uploaded.url,
+          type,
+          caption: message.trim() || undefined,
+          filename: file.name,
+        },
+      );
+      setMessage("");
+      await selectConversation(selectedConversation);
+    } catch (error) {
+      console.error("Failed to send media:", error);
+    } finally {
+      setUploadingMedia(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -248,7 +346,7 @@ export default function InboxPage() {
             </div>
 
             {/* Conversation Detail */}
-            <div className="col-span-2 flex flex-col bg-whatsapp-chat-bg dark:bg-whatsapp-dark-bg">
+            <div className="col-span-2 flex flex-col bg-whatsapp-chat-bg dark:bg-whatsapp-dark-bg relative">
               {selectedConversation ? (
                 <>
                   <div className="p-4 border-b border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-white dark:bg-whatsapp-dark-card flex items-center justify-between">
@@ -263,6 +361,13 @@ export default function InboxPage() {
                       </p>
                     </div>
                     <div className="flex gap-2">
+                      <Button
+                        onClick={() => setShowNotes(!showNotes)}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Notes{notes.length > 0 ? ` (${notes.length})` : ""}
+                      </Button>
                       {selectedConversation.mode === "AI" ? (
                         <Button onClick={handleTakeover} size="sm">
                           Take Over
@@ -309,8 +414,89 @@ export default function InboxPage() {
                     ))}
                   </div>
 
+                  {showNotes && (
+                    <div className="absolute right-0 top-0 bottom-0 w-80 bg-whatsapp-white dark:bg-whatsapp-dark-card border-l border-whatsapp-border dark:border-whatsapp-dark-border flex flex-col z-10 shadow-lg">
+                      <div className="p-4 border-b border-whatsapp-border dark:border-whatsapp-dark-border flex items-center justify-between">
+                        <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">
+                          Internal Notes
+                        </h4>
+                        <button
+                          onClick={() => setShowNotes(false)}
+                          className="text-whatsapp-gray dark:text-whatsapp-dark-secondary-text hover:text-whatsapp-gray dark:hover:text-whatsapp-dark-text"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                        {notes.length === 0 ? (
+                          <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text text-center py-8">
+                            No notes yet. Add one to collaborate with your team.
+                          </p>
+                        ) : (
+                          notes.map((note) => (
+                            <div
+                              key={note.id}
+                              className="bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary rounded-lg p-3"
+                            >
+                              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-text whitespace-pre-wrap">
+                                {note.content}
+                              </p>
+                              <div className="flex items-center justify-between mt-2">
+                                <span className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
+                                  {note.author.firstName || note.author.email}{" "}
+                                  • {new Date(note.createdAt).toLocaleString()}
+                                </span>
+                                <button
+                                  onClick={() => deleteNote(note.id)}
+                                  className="text-xs text-red-500 hover:text-red-600"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                      <div className="p-4 border-t border-whatsapp-border dark:border-whatsapp-dark-border">
+                        <textarea
+                          value={noteText}
+                          onChange={(e) => setNoteText(e.target.value)}
+                          placeholder="Add a note for your team..."
+                          className="w-full px-3 py-2 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg text-sm bg-whatsapp-light-gray dark:bg-whatsapp-dark-tertiary text-whatsapp-gray dark:text-whatsapp-dark-text resize-none"
+                          rows={3}
+                        />
+                        <Button
+                          onClick={addNote}
+                          size="sm"
+                          className="w-full mt-2"
+                          disabled={!noteText.trim()}
+                        >
+                          Add Note
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="p-4 border-t border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-white dark:bg-whatsapp-dark-card">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+                      className="hidden"
+                      onChange={handleMediaUpload}
+                    />
                     <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={
+                          selectedConversation.mode === "AI" || uploadingMedia
+                        }
+                        title="Send media"
+                      >
+                        {uploadingMedia ? "..." : "📎"}
+                      </Button>
                       <Input
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}

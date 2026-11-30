@@ -56,6 +56,56 @@ export class AiService {
     };
   }
 
+  async generateAutoResponse(
+    businessId: string,
+    conversationId: string,
+    customerMessage: string,
+  ): Promise<string | null> {
+    const aiConfig = await this.prisma.aiConfiguration.findFirst({
+      where: { businessId, isActive: true },
+    });
+
+    if (!aiConfig) {
+      return null;
+    }
+
+    const businessKnowledge = await this.getBusinessKnowledge(businessId);
+
+    const recentMessages = await this.prisma.message.findMany({
+      where: { conversationId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    const history: Message[] = recentMessages
+      .reverse()
+      .map((msg) => ({
+        content: msg.content,
+        senderType: msg.senderType as 'CUSTOMER' | 'AI' | 'HUMAN',
+        timestamp: msg.createdAt,
+      }));
+
+    // Drop the trailing inbound message — it's passed separately as currentMessage
+    const last = history[history.length - 1];
+    if (
+      last &&
+      last.senderType === 'CUSTOMER' &&
+      last.content === customerMessage
+    ) {
+      history.pop();
+    }
+
+    return this.geminiProvider.generateResponse(
+      businessKnowledge,
+      history,
+      customerMessage,
+      {
+        temperature: aiConfig.temperature,
+        maxTokens: aiConfig.maxTokens,
+      },
+    );
+  }
+
   private async getBusinessKnowledge(businessId: string): Promise<BusinessKnowledge> {
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
@@ -140,6 +190,59 @@ export class AiService {
         createdAt: new Date().toISOString(),
       })),
     };
+  }
+
+  async analyzeConversationSentiment(
+    businessId: string,
+    userId: string,
+    limit = 20,
+  ) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const messages = await this.prisma.message.findMany({
+      where: {
+        direction: "INCOMING",
+        conversation: { businessId },
+      },
+      include: {
+        conversation: {
+          include: {
+            contact: { select: { name: true, whatsappNumber: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+
+    const results = [];
+    const batchSize = 5;
+
+    for (let i = 0; i < messages.length; i += batchSize) {
+      const batch = messages.slice(i, i + batchSize);
+      const analyzed = await Promise.all(
+        batch.map(async (msg) => {
+          const sentiment = await this.geminiProvider.analyzeSentiment(
+            msg.content,
+          );
+          return {
+            id: msg.id,
+            messageId: msg.id,
+            conversationId: msg.conversationId,
+            contactName:
+              msg.conversation.contact.name ||
+              msg.conversation.contact.whatsappNumber,
+            message: msg.content,
+            sentiment: sentiment.sentiment,
+            confidence: sentiment.confidence,
+            timestamp: msg.createdAt.toISOString(),
+          };
+        }),
+      );
+      results.push(...analyzed);
+    }
+
+    return { sentiments: results };
   }
 
   private async buildInsightsContext(businessId: string): Promise<string> {

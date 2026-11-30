@@ -26,6 +26,12 @@ export default function InteractivePage() {
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [sendTarget, setSendTarget] = useState<{
+    messageId: string;
+    conversations: any[];
+    conversationId: string;
+    sending: boolean;
+  } | null>(null);
   const [newMessage, setNewMessage] = useState({
     name: "",
     type: "buttons" as "buttons" | "list" | "cta",
@@ -60,12 +66,51 @@ export default function InteractivePage() {
 
   const fetchMessages = async (businessId: string) => {
     try {
-      const data = await api.get<InteractiveMessage[]>(`/businesses/${businessId}/interactive`);
-      setMessages(data);
+      const data = await api.get<any[]>(`/businesses/${businessId}/interactive`);
+      const parsed = data.map((m) => ({
+        ...m,
+        buttons: typeof m.buttons === "string" ? JSON.parse(m.buttons) : m.buttons,
+        listItems:
+          typeof m.listItems === "string" ? JSON.parse(m.listItems) : m.listItems,
+      }));
+      setMessages(parsed);
     } catch (error) {
       console.error("Failed to fetch messages:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openSendDialog = async (messageId: string) => {
+    if (!businessId) return;
+    try {
+      const conversations = await api.get<any[]>(
+        `/businesses/${businessId}/conversations`,
+      );
+      setSendTarget({
+        messageId,
+        conversations: conversations.filter((c) => c.mode === "HUMAN"),
+        conversationId: "",
+        sending: false,
+      });
+    } catch (error) {
+      console.error("Failed to fetch conversations:", error);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!businessId || !sendTarget?.conversationId) return;
+    setSendTarget({ ...sendTarget, sending: true });
+    try {
+      await api.post(
+        `/businesses/${businessId}/interactive/${sendTarget.messageId}/send`,
+        { conversationId: sendTarget.conversationId },
+      );
+      setSendTarget(null);
+    } catch (error: any) {
+      console.error("Failed to send interactive message:", error);
+      alert(error.message || "Failed to send message");
+      setSendTarget({ ...sendTarget, sending: false });
     }
   };
 
@@ -413,8 +458,13 @@ export default function InteractivePage() {
                 </div>
               )}
               <div className="mt-4 pt-3 border-t border-whatsapp-border dark:border-whatsapp-dark-border">
-                <Button variant="outline" size="sm" className="w-full">
-                  Use Template
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => openSendDialog(message.id)}
+                >
+                  Send to Conversation
                 </Button>
               </div>
             </div>
@@ -428,6 +478,56 @@ export default function InteractivePage() {
           </div>
         )}
       </div>
+
+      {/* Send Dialog */}
+      {sendTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg shadow-xl p-6 w-full max-w-md">
+            <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
+              Send Interactive Message
+            </h3>
+            {sendTarget.conversations.length === 0 ? (
+              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mb-4">
+                No human-mode conversations available. Take over a conversation
+                in the inbox first.
+              </p>
+            ) : (
+              <select
+                value={sendTarget.conversationId}
+                onChange={(e) =>
+                  setSendTarget({
+                    ...sendTarget,
+                    conversationId: e.target.value,
+                  })
+                }
+                className="w-full px-4 py-3 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg bg-whatsapp-white dark:bg-whatsapp-dark-input text-whatsapp-gray dark:text-whatsapp-dark-text mb-4"
+              >
+                <option value="">Select a conversation...</option>
+                {sendTarget.conversations.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.contact?.name || c.contact?.whatsappNumber || c.id}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setSendTarget(null)}
+                disabled={sendTarget.sending}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSend}
+                disabled={!sendTarget.conversationId || sendTarget.sending}
+              >
+                {sendTarget.sending ? "Sending..." : "Send"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

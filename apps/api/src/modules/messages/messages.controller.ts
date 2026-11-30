@@ -1,10 +1,11 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { MessagesService } from './messages.service';
-import { CreateMessageDto } from './dto/create-message.dto';
-import { SendMessageDto } from './dto/send-message.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateMessageDto } from './dto/create-message.dto';
+import { SendMediaMessageDto } from './dto/send-media-message.dto';
+import { SendMessageDto } from './dto/send-message.dto';
+import { MessagesService } from './messages.service';
 
 @ApiTags('messages')
 @Controller('businesses/:businessId/conversations/:conversationId/messages')
@@ -42,5 +43,16 @@ export class MessagesController {
     @Body() dto: SendMessageDto,
   ) {
     return this.messagesService.sendMessage(conversationId, businessId, userId, dto);
+  }
+
+  @Post('send-media')
+  @ApiOperation({ summary: 'Send a media message via WhatsApp' })
+  async sendMediaMessage(
+    @Param('businessId') businessId: string,
+    @Param('conversationId') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: SendMediaMessageDto,
+  ) {
+    return this.messagesService.sendMediaMessage(conversationId, businessId, userId, dto);
   }
 }

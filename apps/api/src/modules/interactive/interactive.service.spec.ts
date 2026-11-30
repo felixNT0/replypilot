@@ -1,7 +1,12 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
-import { InteractiveService } from './interactive.service';
+import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { InteractiveService } from './interactive.service';
+
+jest.mock('../whatsapp/whatsapp.service', () => ({
+  WhatsAppService: class {},
+}));
 
 describe('InteractiveService', () => {
   let service: InteractiveService;
@@ -26,6 +31,12 @@ describe('InteractiveService', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: WhatsAppService,
+          useValue: {
+            sendInteractiveMessage: jest.fn(),
+          },
         },
       ],
     }).compile();

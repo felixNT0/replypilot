@@ -1,11 +1,12 @@
-import { Controller, Get, Post, Put, Body, Param, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ConversationsService } from './conversations.service';
 import { CreateConversationDto } from './dto/create-conversation.dto';
-import { UpdateConversationDto } from './dto/update-conversation.dto';
+import { CreateNoteDto } from './dto/create-note.dto';
 import { TakeoverDto } from './dto/takeover.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CurrentUser } from '../../common/decorators/user.decorator';
+import { UpdateConversationDto } from './dto/update-conversation.dto';
 
 @ApiTags('conversations')
 @Controller('businesses/:businessId/conversations')
@@ -73,5 +74,37 @@ export class ConversationsController {
     @CurrentUser('id') userId: string,
   ) {
     return this.conversationsService.resumeAi(conversationId, businessId, userId);
+  }
+
+  @Get(':id/notes')
+  @ApiOperation({ summary: 'Get internal notes for a conversation' })
+  async getNotes(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.getNotes(conversationId, businessId, userId);
+  }
+
+  @Post(':id/notes')
+  @ApiOperation({ summary: 'Add an internal note to a conversation' })
+  async createNote(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateNoteDto,
+  ) {
+    return this.conversationsService.createNote(conversationId, businessId, userId, dto);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @ApiOperation({ summary: 'Delete an internal note' })
+  async deleteNote(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @Param('noteId') noteId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.deleteNote(conversationId, noteId, businessId, userId);
   }
 }

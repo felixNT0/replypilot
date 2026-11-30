@@ -1,10 +1,12 @@
 import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
 import { ConfigModule } from "./common/config/config.module";
 import { LoggerModule } from "./common/logger/logger.module";
 import { MailModule } from "./common/mail/mail.module";
 import { RawBodyMiddleware } from "./common/middleware/raw-body.middleware";
 import { PrismaModule } from "./common/prisma/prisma.module";
 import { AiModule } from "./modules/ai/ai.module";
+import { AnalyticsModule } from "./modules/analytics/analytics.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { AutoRepliesModule } from "./modules/auto-replies/auto-replies.module";
 import { BroadcastsModule } from "./modules/broadcasts/broadcasts.module";
@@ -30,6 +32,7 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     LoggerModule,
     PrismaModule,
     MailModule,
+    ScheduleModule.forRoot(),
     HealthModule,
     WhatsAppModule,
     AuthModule,
@@ -39,6 +42,7 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     ConversationsModule,
     MessagesModule,
     AiModule,
+    AnalyticsModule,
     WebsocketsModule,
     TemplatesModule,
     AutoRepliesModule,

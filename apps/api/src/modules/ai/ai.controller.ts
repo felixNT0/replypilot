@@ -4,6 +4,7 @@ import { CurrentUser } from "../../common/decorators/user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { AiService } from "./ai.service";
 import { AnalyzeSentimentDto } from "./dto/analyze-sentiment.dto";
+import { ConversationSentimentDto } from "./dto/conversation-sentiment.dto";
 import { GenerateInsightsDto } from "./dto/generate-insights.dto";
 import { GenerateResponseDto } from "./dto/generate-response.dto";
 import { TranslateDto } from "./dto/translate.dto";
@@ -49,5 +50,20 @@ export class AiController {
     @Body() dto: GenerateInsightsDto,
   ) {
     return this.aiService.generateInsights(dto.businessId, userId);
+  }
+
+  @Post("conversation-sentiment")
+  @ApiOperation({
+    summary: "Analyze sentiment of recent incoming conversation messages",
+  })
+  async analyzeConversationSentiment(
+    @CurrentUser("id") userId: string,
+    @Body() dto: ConversationSentimentDto,
+  ) {
+    return this.aiService.analyzeConversationSentiment(
+      dto.businessId,
+      userId,
+      dto.limit,
+    );
   }
 }

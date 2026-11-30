@@ -3,8 +3,21 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+interface ApiConversation {
+  id: string;
+  status: "OPEN" | "NEEDS_ATTENTION" | "RESOLVED";
+  updatedAt: string;
+  contact: {
+    name?: string;
+    whatsappNumber: string;
+  };
+  messages: { content: string; createdAt: string }[];
+  _count?: { messages: number };
+}
 
 interface Conversation {
   id: string;
@@ -30,53 +43,48 @@ export default function HistoryPage() {
     end: "",
   });
 
+  const [businessId, setBusinessId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user) {
       router.push("/login");
       return;
     }
-    fetchConversations();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchConversations = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockConversations: Conversation[] = [
-        {
-          id: "1",
-          contact: { name: "John Doe", whatsappNumber: "+1234567890" },
-          lastMessage: "Thanks for the help!",
-          lastMessageAt: "2024-01-15T10:30:00Z",
-          status: "RESOLVED",
-          messageCount: 15,
-        },
-        {
-          id: "2",
-          contact: { name: "Jane Smith", whatsappNumber: "+0987654321" },
-          lastMessage: "When will my order ship?",
-          lastMessageAt: "2024-01-15T09:15:00Z",
-          status: "NEEDS_ATTENTION",
-          messageCount: 8,
-        },
-        {
-          id: "3",
-          contact: { name: "Bob Johnson", whatsappNumber: "+5555555555" },
-          lastMessage: "Hello, I have a question",
-          lastMessageAt: "2024-01-14T16:45:00Z",
-          status: "OPEN",
-          messageCount: 3,
-        },
-        {
-          id: "4",
-          contact: { name: "Alice Brown", whatsappNumber: "+1111111111" },
-          lastMessage: "Perfect, thank you!",
-          lastMessageAt: "2024-01-14T14:20:00Z",
-          status: "RESOLVED",
-          messageCount: 22,
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchConversations(businesses[0].id);
+      } else {
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      setConversations(mockConversations);
+  const fetchConversations = async (bid: string) => {
+    try {
+      const data = await api.get<ApiConversation[]>(
+        `/businesses/${bid}/conversations`,
+      );
+
+      const mapped: Conversation[] = data.map((conv) => ({
+        id: conv.id,
+        contact: conv.contact,
+        lastMessage: conv.messages?.[0]?.content,
+        lastMessageAt:
+          conv.messages?.[0]?.createdAt || conv.updatedAt,
+        status: conv.status,
+        messageCount: conv._count?.messages ?? conv.messages?.length ?? 0,
+      }));
+
+      setConversations(mapped);
     } catch (error) {
       console.error("Failed to fetch conversations:", error);
     } finally {
@@ -85,18 +93,18 @@ export default function HistoryPage() {
   };
 
   const filteredConversations = conversations.filter(conv => {
-    const matchesSearch = 
+    const matchesSearch =
       conv.contact.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       conv.contact.whatsappNumber.includes(searchQuery) ||
       conv.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase());
-    
+
     const matchesStatus = filterStatus === "all" || conv.status === filterStatus;
-    
+
     const convDate = new Date(conv.lastMessageAt);
-    const matchesDateRange = 
+    const matchesDateRange =
       (!dateRange.start || convDate >= new Date(dateRange.start)) &&
       (!dateRange.end || convDate <= new Date(dateRange.end));
-    
+
     return matchesSearch && matchesStatus && matchesDateRange;
   });
 

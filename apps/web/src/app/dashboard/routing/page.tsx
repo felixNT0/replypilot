@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -43,92 +44,65 @@ export default function RoutingPage() {
     priority: 1,
   });
 
+  const [businessId, setBusinessId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user) {
       router.push("/login");
       return;
     }
-    fetchData();
+    fetchBusinesses();
   }, [user, router]);
 
-  const fetchData = async () => {
+  const fetchBusinesses = async () => {
     try {
-      // Mock data
-      const mockRules: RoutingRule[] = [
-        {
-          id: "1",
-          name: "VIP Customer Routing",
-          condition: "keyword",
-          keywords: "vip, premium, enterprise",
-          action: "assign_to_admin",
-          priority: 1,
-          isActive: true,
-          createdAt: "2024-01-15T10:00:00Z",
-        },
-        {
-          id: "2",
-          name: "Billing Questions",
-          condition: "keyword",
-          keywords: "billing, payment, invoice, refund",
-          action: "assign_to_team",
-          priority: 2,
-          isActive: true,
-          createdAt: "2024-01-14T14:30:00Z",
-        },
-        {
-          id: "3",
-          name: "Technical Support",
-          condition: "keyword",
-          keywords: "error, bug, technical, help",
-          action: "assign_to_support",
-          priority: 3,
-          isActive: true,
-          createdAt: "2024-01-13T09:15:00Z",
-        },
-        {
-          id: "4",
-          name: "Spanish Language",
-          condition: "language",
-          keywords: "es, spanish",
-          action: "assign_to_spanish_team",
-          priority: 4,
-          isActive: false,
-          createdAt: "2024-01-12T16:45:00Z",
-        },
-      ];
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length > 0) {
+        setBusinessId(businesses[0].id);
+        fetchData(businesses[0].id);
+      } else {
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error("Failed to fetch businesses:", error);
+      setLoading(false);
+    }
+  };
 
-      const mockTeamMembers: TeamMember[] = [
-        {
-          id: "1",
-          name: "John Doe",
-          email: "john@company.com",
-          role: "ADMIN",
-          status: "ACTIVE",
-          activeConversations: 3,
-          maxConversations: 10,
-        },
-        {
-          id: "2",
-          name: "Jane Smith",
-          email: "jane@company.com",
-          role: "AGENT",
-          status: "ACTIVE",
-          activeConversations: 7,
-          maxConversations: 15,
-        },
-        {
-          id: "3",
-          name: "Bob Johnson",
-          email: "bob@company.com",
-          role: "AGENT",
-          status: "ACTIVE",
-          activeConversations: 5,
-          maxConversations: 12,
-        },
-      ];
+  const fetchData = async (bid: string) => {
+    try {
+      const [rulesData, membersData, conversations] = await Promise.all([
+        api.get<RoutingRule[]>(`/businesses/${bid}/routing`),
+        api.get<any[]>(`/businesses/${bid}/team/members`),
+        api.get<any[]>(`/businesses/${bid}/conversations`),
+      ]);
 
-      setRules(mockRules);
-      setTeamMembers(mockTeamMembers);
+      setRules(rulesData);
+
+      const workload = new Map<string, number>();
+      conversations.forEach((c: any) => {
+        if (c.assignedToId) {
+          workload.set(
+            c.assignedToId,
+            (workload.get(c.assignedToId) || 0) + 1,
+          );
+        }
+      });
+
+      const mappedMembers: TeamMember[] = membersData.map((m: any) => ({
+        id: m.user?.id || m.userId,
+        name:
+          [m.user?.firstName, m.user?.lastName].filter(Boolean).join(" ") ||
+          m.user?.email ||
+          "Unknown",
+        email: m.user?.email || "",
+        role: m.role,
+        status: "ACTIVE",
+        activeConversations: workload.get(m.user?.id || m.userId) || 0,
+        maxConversations: 10,
+      }));
+
+      setTeamMembers(mappedMembers);
     } catch (error) {
       console.error("Failed to fetch routing data:", error);
     } finally {
@@ -136,40 +110,58 @@ export default function RoutingPage() {
     }
   };
 
-  const handleCreateRule = () => {
-    if (!newRule.name || !newRule.keywords) return;
+  const handleCreateRule = async () => {
+    if (!newRule.name || !newRule.keywords || !businessId) return;
 
-    const rule: RoutingRule = {
-      id: Date.now().toString(),
-      name: newRule.name,
-      condition: newRule.condition,
-      keywords: newRule.keywords,
-      action: newRule.action,
-      priority: newRule.priority,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    };
-
-    setRules([rule, ...rules]);
-    setNewRule({
-      name: "",
-      condition: "keyword",
-      keywords: "",
-      action: "assign",
-      assignTo: "",
-      priority: 1,
-    });
-    setIsCreating(false);
+    try {
+      const created = await api.post<RoutingRule>(
+        `/businesses/${businessId}/routing`,
+        {
+          name: newRule.name,
+          condition: newRule.condition,
+          keywords: newRule.keywords,
+          action: newRule.action,
+          priority: newRule.priority,
+        },
+      );
+      setRules([created, ...rules]);
+      setNewRule({
+        name: "",
+        condition: "keyword",
+        keywords: "",
+        action: "assign",
+        assignTo: "",
+        priority: 1,
+      });
+      setIsCreating(false);
+    } catch (error) {
+      console.error("Failed to create rule:", error);
+    }
   };
 
-  const toggleRuleStatus = (id: string) => {
-    setRules(rules.map(r =>
-      r.id === id ? { ...r, isActive: !r.isActive } : r
-    ));
+  const toggleRuleStatus = async (id: string) => {
+    if (!businessId) return;
+    const rule = rules.find((r) => r.id === id);
+    if (!rule) return;
+    try {
+      const updated = await api.put<RoutingRule>(
+        `/businesses/${businessId}/routing/${id}`,
+        { isActive: !rule.isActive },
+      );
+      setRules(rules.map((r) => (r.id === id ? updated : r)));
+    } catch (error) {
+      console.error("Failed to update rule:", error);
+    }
   };
 
-  const deleteRule = (id: string) => {
-    setRules(rules.filter(r => r.id !== id));
+  const deleteRule = async (id: string) => {
+    if (!businessId) return;
+    try {
+      await api.delete(`/businesses/${businessId}/routing/${id}`);
+      setRules(rules.filter((r) => r.id !== id));
+    } catch (error) {
+      console.error("Failed to delete rule:", error);
+    }
   };
 
   const getActionLabel = (action: string) => {
@@ -422,12 +414,16 @@ export default function RoutingPage() {
               </p>
             </div>
             <div className="p-4 bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary rounded-lg">
-              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Conversations Routed Today</p>
-              <p className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">47</p>
+              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Team Members</p>
+              <p className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">
+                {teamMembers.length}
+              </p>
             </div>
             <div className="p-4 bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary rounded-lg">
-              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Avg Assignment Time</p>
-              <p className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">2.3s</p>
+              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">Assigned Conversations</p>
+              <p className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">
+                {teamMembers.reduce((sum, m) => sum + m.activeConversations, 0)}
+              </p>
             </div>
           </div>
         </div>

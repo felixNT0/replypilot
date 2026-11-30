@@ -1,8 +1,9 @@
-import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateConversationDto } from './dto/create-conversation.dto';
-import { UpdateConversationDto } from './dto/update-conversation.dto';
+import { CreateNoteDto } from './dto/create-note.dto';
 import { TakeoverDto } from './dto/takeover.dto';
+import { UpdateConversationDto } from './dto/update-conversation.dto';
 
 @Injectable()
 export class ConversationsService {
@@ -47,6 +48,9 @@ export class ConversationsService {
             firstName: true,
             lastName: true,
           },
+        },
+        _count: {
+          select: { messages: true },
         },
       },
       orderBy: { updatedAt: 'desc' },
@@ -161,6 +165,100 @@ export class ConversationsService {
     });
 
     this.logger.log(`AI resumed for conversation: ${conversationId}`);
+
+    return conversation;
+  }
+
+  async getNotes(conversationId: string, businessId: string, userId: string) {
+    await this.verifyConversationAccess(conversationId, businessId, userId);
+
+    return this.prisma.internalNote.findMany({
+      where: { conversationId },
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async createNote(
+    conversationId: string,
+    businessId: string,
+    userId: string,
+    dto: CreateNoteDto,
+  ) {
+    await this.verifyConversationAccess(conversationId, businessId, userId);
+
+    const note = await this.prisma.internalNote.create({
+      data: {
+        conversationId,
+        authorId: userId,
+        content: dto.content,
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`Note created on conversation: ${conversationId}`);
+
+    return note;
+  }
+
+  async deleteNote(
+    conversationId: string,
+    noteId: string,
+    businessId: string,
+    userId: string,
+  ) {
+    await this.verifyConversationAccess(conversationId, businessId, userId);
+
+    const note = await this.prisma.internalNote.findFirst({
+      where: { id: noteId, conversationId },
+    });
+
+    if (!note) {
+      throw new NotFoundException('Note not found');
+    }
+
+    if (note.authorId !== userId) {
+      throw new ForbiddenException('You can only delete your own notes');
+    }
+
+    await this.prisma.internalNote.delete({ where: { id: noteId } });
+
+    return { message: 'Note deleted successfully' };
+  }
+
+  private async verifyConversationAccess(
+    conversationId: string,
+    businessId: string,
+    userId: string,
+  ) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, businessId },
+      select: { id: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
 
     return conversation;
   }

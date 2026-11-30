@@ -57,6 +57,7 @@ model User {
   businessMembers      BusinessMember[]
   sentMessages         Message[]
   assignedConversations Conversation[] @relation("ConversationAssignment")
+  internalNotes        InternalNote[]
 
   @@index([email])
 }
@@ -115,8 +116,8 @@ model WhatsAppAccount {
   phoneNumberId     String  @unique
   businessAccountId String
   accessToken       String
-  verifyToken       String
-  appSecret         String
+  verifyToken       String?
+  appSecret         String?
   apiVersion        String  @default("v20.0")
   isActive          Boolean @default(true)
   createdAt         DateTime @default(now())
@@ -179,6 +180,7 @@ model Conversation {
   business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
   messages   Message[]
+  internalNotes InternalNote[]
   assignedTo User?     @relation("ConversationAssignment", fields: [assignedToId], references: [id])
 
   @@index([businessId])
@@ -186,6 +188,20 @@ model Conversation {
   @@index([assignedToId])
   @@index([status])
   @@index([mode])
+}
+
+model InternalNote {
+  id             String   @id @default(cuid())
+  conversationId String
+  authorId       String
+  content        String   @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id])
+
+  @@index([conversationId])
 }
 
 model Message {

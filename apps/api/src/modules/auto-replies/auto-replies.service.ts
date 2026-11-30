@@ -72,6 +72,31 @@ export class AutoRepliesService {
     return { message: "Auto-reply deleted successfully" };
   }
 
+  async findMatchingReply(businessId: string, message: string) {
+    const replies = await this.prisma.autoReply.findMany({
+      where: { businessId, isActive: true },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const lowerMessage = message.toLowerCase();
+
+    for (const reply of replies) {
+      const keyword = reply.keyword.toLowerCase();
+      const matches =
+        reply.matchType === "exact"
+          ? lowerMessage === keyword
+          : reply.matchType === "startsWith"
+            ? lowerMessage.startsWith(keyword)
+            : lowerMessage.includes(keyword);
+
+      if (matches) {
+        return reply;
+      }
+    }
+
+    return null;
+  }
+
   private async verifyBusinessAccess(businessId: string, userId: string) {
     const membership = await this.prisma.businessMember.findUnique({
       where: {
