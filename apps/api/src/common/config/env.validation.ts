@@ -4,7 +4,7 @@ export const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
-  PORT: z.string().default("3001"),
+  PORT: z.string().default("3002"),
   DATABASE_URL: z.string().url(),
   FRONTEND_URL: z.string().url().default("http://localhost:3000"),
   JWT_SECRET: z.string().min(32),
@@ -24,9 +24,11 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().optional(),
-  THROTTLE_TTL: z.string().default("60"),
-  THROTTLE_LIMIT: z.string().default("10"),
+  THROTTLE_TTL: z.string().default("60000"),
+  THROTTLE_LIMIT: z.string().default("100"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  PUBLIC_API_URL: z.string().url().optional(),
+  API_PUBLIC_URL: z.string().url().optional(),
   LOG_LEVEL: z
     .enum(["error", "warn", "info", "debug", "verbose"])
     .default("info"),

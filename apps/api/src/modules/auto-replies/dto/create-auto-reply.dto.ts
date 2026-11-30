@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsIn, IsOptional, IsString } from "class-validator";
 
 export class CreateAutoReplyDto {
   @IsString()
@@ -7,7 +7,7 @@ export class CreateAutoReplyDto {
   @IsString()
   response: string;
 
-  @IsString()
+  @IsIn(["exact", "contains", "startsWith"])
   @IsOptional()
   matchType?: string;
 }

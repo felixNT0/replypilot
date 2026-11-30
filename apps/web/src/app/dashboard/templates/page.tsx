@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -18,8 +20,11 @@ interface MessageTemplate {
 
 export default function TemplatesPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<MessageTemplate | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -78,19 +83,27 @@ export default function TemplatesPage() {
       setTemplates([...templates, template]);
       setNewTemplate({ name: "", category: "general", content: "", variables: "" });
       setIsAdding(false);
+      toast.success("Template added");
     } catch (error) {
       console.error("Failed to add template:", error);
+      toast.error("Failed to add template");
     }
   };
 
-  const deleteTemplate = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteTemplate = async () => {
+    if (!businessId || !deleteTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/templates/${id}`);
-      setTemplates(templates.filter(t => t.id !== id));
+      await api.delete(`/businesses/${businessId}/templates/${deleteTarget.id}`);
+      setTemplates(templates.filter(t => t.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      toast.success("Template deleted");
     } catch (error) {
       console.error("Failed to delete template:", error);
+      toast.error("Failed to delete template");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -224,7 +237,7 @@ export default function TemplatesPage() {
                   </span>
                 </div>
                 <button
-                  onClick={() => deleteTemplate(template.id)}
+                  onClick={() => setDeleteTarget(template)}
                   className="text-red-500 hover:text-red-700 text-sm"
                 >
                   Delete
@@ -246,6 +259,7 @@ export default function TemplatesPage() {
                   onClick={() => {
                     // Copy to clipboard
                     navigator.clipboard.writeText(template.content);
+                    toast.success("Template copied to clipboard");
                   }}
                 >
                   Copy Template
@@ -255,6 +269,16 @@ export default function TemplatesPage() {
           ))}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Template"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteTemplate}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

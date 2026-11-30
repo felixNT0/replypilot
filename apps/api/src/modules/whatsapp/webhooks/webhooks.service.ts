@@ -84,10 +84,14 @@ export class WebhooksService {
       "sha256=" +
       crypto.createHmac("sha256", appSecret).update(payload).digest("hex");
 
-    return crypto.timingSafeEqual(
-      Buffer.from(signature),
-      Buffer.from(expectedSignature),
-    );
+    const sigBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expectedSignature);
+
+    if (sigBuffer.length !== expectedBuffer.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(sigBuffer, expectedBuffer);
   }
 
   private async processMessageEvent(value: any) {
@@ -119,81 +123,88 @@ export class WebhooksService {
         }
 
         const businessId = whatsappAccount.businessId;
+        const normalizedPhone = phoneNumber.replace(/\D/g, "");
 
-        // Find or create contact
-        let contact = await this.prisma.contact.findUnique({
-          where: { whatsappNumber: phoneNumber },
-        });
+        // Atomic: contact upsert + duplicate check + conversation + message
+        const result = await this.prisma.$transaction(async (tx) => {
+          const contact = await tx.contact.upsert({
+            where: {
+              businessId_whatsappNumber: {
+                businessId,
+                whatsappNumber: normalizedPhone,
+              },
+            },
+            create: { businessId, whatsappNumber: normalizedPhone },
+            update: {},
+          });
 
-        if (!contact) {
-          contact = await this.prisma.contact.create({
+          // Check for duplicate message
+          const existingMessage = await tx.message.findUnique({
+            where: { providerMessageId: messageId },
+          });
+
+          if (existingMessage) {
+            return { duplicate: true as const };
+          }
+
+          // Find latest conversation for this contact
+          let conversation = await tx.conversation.findFirst({
+            where: { contactId: contact.id, businessId },
+            orderBy: { createdAt: "desc" },
+          });
+
+          if (!conversation || conversation.status === "RESOLVED") {
+            conversation = await tx.conversation.create({
+              data: {
+                businessId,
+                contactId: contact.id,
+                mode: "AI",
+                status: "OPEN",
+              },
+            });
+          }
+
+          // Extract text content
+          const content =
+            message.type === "text"
+              ? message.text?.body || ""
+              : `[${message.type} message]`;
+
+          await tx.message.create({
             data: {
-              businessId,
-              whatsappNumber: phoneNumber,
+              conversationId: conversation.id,
+              direction: "INCOMING",
+              senderType: "CUSTOMER",
+              content,
+              status: "DELIVERED",
+              providerMessageId: messageId,
+              deliveredAt: timestamp,
+              sentAt: timestamp,
             },
           });
-        }
 
-        // Find or create conversation
-        let conversation = await this.prisma.conversation.findFirst({
-          where: {
-            contactId: contact.id,
-            businessId,
-          },
-          orderBy: { createdAt: "desc" },
-        });
-
-        if (!conversation || conversation.status === "RESOLVED") {
-          conversation = await this.prisma.conversation.create({
+          await tx.conversation.update({
+            where: { id: conversation.id },
             data: {
-              businessId,
-              contactId: contact.id,
-              mode: "AI",
-              status: "OPEN",
+              lastCustomerMessageAt: timestamp,
+              updatedAt: timestamp,
             },
           });
-        }
 
-        // Check for duplicate message
-        const existingMessage = await this.prisma.message.findUnique({
-          where: { providerMessageId: messageId },
+          return {
+            duplicate: false as const,
+            conversation,
+            contact,
+            content,
+          };
         });
 
-        if (existingMessage) {
+        if (result.duplicate) {
           this.logger.log(`Duplicate message ignored: ${messageId}`);
           continue;
         }
 
-        // Extract text content
-        let content = "";
-        if (message.type === "text") {
-          content = message.text?.body || "";
-        } else {
-          content = `[${message.type} message]`;
-        }
-
-        // Create message record
-        await this.prisma.message.create({
-          data: {
-            conversationId: conversation.id,
-            direction: "INCOMING",
-            senderType: "CUSTOMER",
-            content,
-            status: "DELIVERED",
-            providerMessageId: messageId,
-            deliveredAt: timestamp,
-            sentAt: timestamp,
-          },
-        });
-
-        // Update conversation
-        await this.prisma.conversation.update({
-          where: { id: conversation.id },
-          data: {
-            lastCustomerMessageAt: timestamp,
-            updatedAt: timestamp,
-          },
-        });
+        const { conversation, content } = result;
 
         // Apply smart routing rules for text messages
         let routedToHuman = false;

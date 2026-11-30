@@ -1,7 +1,7 @@
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUrl, MaxLength } from "class-validator";
 
 export class SendMediaMessageDto {
-  @IsString()
+  @IsUrl({ require_tld: false })
   mediaUrl: string;
 
   @IsIn(["image", "video", "audio", "document"])

@@ -1,11 +1,11 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsDateString, IsIn, IsOptional } from "class-validator";
 
 export class UpdateDataRequestDto {
-  @IsString()
+  @IsIn(["PENDING", "PROCESSING", "COMPLETED", "FAILED"])
   @IsOptional()
   status?: string;
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   completedAt?: string;
 }

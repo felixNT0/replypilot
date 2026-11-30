@@ -1,8 +1,9 @@
 'use client';
 
+import { useToast } from '@/components/ui/toast';
+import { disconnectSocket, getSocket } from '@/lib/socket';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Socket } from 'socket.io-client';
-import { getSocket, disconnectSocket } from '@/lib/socket';
 import { useAuth } from './auth-context';
 
 interface SocketContextType {
@@ -16,6 +17,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const { token } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (token) {
@@ -30,13 +32,28 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         setIsConnected(false);
       });
 
+      newSocket.on('reconnect', () => {
+        if (typeof window !== 'undefined') {
+          toast.info('Reconnected');
+        }
+      });
+
+      const onConnectError = (error: Error) => {
+        console.error('Socket connection error:', error);
+      };
+      newSocket.on('error', onConnectError);
+      newSocket.on('connect_error', onConnectError);
+
       return () => {
         newSocket.off('connect');
         newSocket.off('disconnect');
+        newSocket.off('reconnect');
+        newSocket.off('error', onConnectError);
+        newSocket.off('connect_error', onConnectError);
         disconnectSocket();
       };
     }
-  }, [token]);
+  }, [token, toast]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected }}>

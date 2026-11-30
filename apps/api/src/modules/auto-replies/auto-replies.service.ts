@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { MatchType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateAutoReplyDto } from "./dto/create-auto-reply.dto";
 import { UpdateAutoReplyDto } from "./dto/update-auto-reply.dto";
@@ -17,7 +18,7 @@ export class AutoRepliesService {
         businessId,
         keyword: dto.keyword,
         response: dto.response,
-        matchType: dto.matchType || "contains",
+        matchType: (dto.matchType || "contains") as MatchType,
         isActive: true,
       },
     });
@@ -54,7 +55,12 @@ export class AutoRepliesService {
 
     const autoReply = await this.prisma.autoReply.update({
       where: { id: autoReplyId },
-      data: dto,
+      data: {
+        ...dto,
+        ...(dto.matchType !== undefined && {
+          matchType: dto.matchType as MatchType,
+        }),
+      },
     });
 
     this.logger.log(`Auto-reply updated: ${autoReplyId}`);

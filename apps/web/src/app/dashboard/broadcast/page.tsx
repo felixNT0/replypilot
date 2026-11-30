@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -23,8 +25,11 @@ interface Broadcast {
 
 export default function BroadcastPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<Broadcast | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -82,8 +87,10 @@ export default function BroadcastPage() {
       setBroadcasts([broadcast, ...broadcasts]);
       setNewBroadcast({ name: "", message: "", audience: "all", scheduledAt: "" });
       setIsCreating(false);
+      toast.success("Broadcast created");
     } catch (error) {
       console.error("Failed to create broadcast:", error);
+      toast.error("Failed to create broadcast");
     }
   };
 
@@ -95,19 +102,27 @@ export default function BroadcastPage() {
       setBroadcasts(broadcasts.map(b =>
         b.id === id ? { ...b, status: "SENDING" as const } : b
       ));
+      toast.success("Broadcast is being sent");
     } catch (error) {
       console.error("Failed to send broadcast:", error);
+      toast.error("Failed to send broadcast");
     }
   };
 
-  const deleteBroadcast = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteBroadcast = async () => {
+    if (!businessId || !deleteTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/broadcasts/${id}`);
-      setBroadcasts(broadcasts.filter(b => b.id !== id));
+      await api.delete(`/businesses/${businessId}/broadcasts/${deleteTarget.id}`);
+      setBroadcasts(broadcasts.filter(b => b.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      toast.success("Broadcast deleted");
     } catch (error) {
       console.error("Failed to delete broadcast:", error);
+      toast.error("Failed to delete broadcast");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -318,7 +333,7 @@ export default function BroadcastPage() {
                         </Button>
                       )}
                       <button
-                        onClick={() => deleteBroadcast(broadcast.id)}
+                        onClick={() => setDeleteTarget(broadcast)}
                         className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                       >
                         Delete
@@ -331,6 +346,16 @@ export default function BroadcastPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Broadcast"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteBroadcast}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

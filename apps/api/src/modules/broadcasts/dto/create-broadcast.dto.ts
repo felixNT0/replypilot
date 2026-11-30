@@ -1,17 +1,18 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 
 export class CreateBroadcastDto {
   @IsString()
   name: string;
 
   @IsString()
+  @MaxLength(4096)
   message: string;
 
-  @IsString()
+  @IsIn(["all", "vip", "subscribers", "inactive"])
   @IsOptional()
   audience?: string;
 
-  @IsString()
+  @IsDateString()
   @IsOptional()
   scheduledAt?: string;
 }

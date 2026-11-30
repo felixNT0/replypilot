@@ -1,3 +1,4 @@
+import { BroadcastAudience } from "@prisma/client";
 import {
     BadRequestException,
     Injectable,
@@ -29,7 +30,7 @@ export class BroadcastsService {
         businessId,
         name: dto.name,
         message: dto.message,
-        audience: dto.audience || "all",
+        audience: (dto.audience || "all") as BroadcastAudience,
         status: dto.scheduledAt ? "SCHEDULED" : "DRAFT",
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
         totalRecipients: 0,
@@ -72,6 +73,9 @@ export class BroadcastsService {
       where: { id: broadcastId },
       data: {
         ...dto,
+        ...(dto.audience !== undefined && {
+          audience: dto.audience as BroadcastAudience,
+        }),
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : undefined,
       },
     });
@@ -172,8 +176,12 @@ export class BroadcastsService {
       throw new BadRequestException("No recipients found for this audience");
     }
 
-    await this.prisma.broadcast.update({
-      where: { id: broadcast.id },
+    // Atomically claim the broadcast to prevent double-send races
+    const claimed = await this.prisma.broadcast.updateMany({
+      where: {
+        id: broadcast.id,
+        status: { notIn: ["SENDING", "SENT"] },
+      },
       data: {
         status: "SENDING",
         totalRecipients: contacts.length,
@@ -181,6 +189,12 @@ export class BroadcastsService {
         failedCount: 0,
       },
     });
+
+    if (claimed.count === 0) {
+      throw new BadRequestException(
+        `Broadcast cannot be sent in status: ${broadcast.status}`,
+      );
+    }
 
     this.deliverBroadcast(broadcast.id, broadcast.businessId, contacts, {
       phoneNumberId: account.phoneNumberId,

@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -30,8 +32,11 @@ interface TeamMember {
 
 export default function RoutingPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [rules, setRules] = useState<RoutingRule[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<RoutingRule | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -135,8 +140,10 @@ export default function RoutingPage() {
         priority: 1,
       });
       setIsCreating(false);
+      toast.success("Routing rule created");
     } catch (error) {
       console.error("Failed to create rule:", error);
+      toast.error("Failed to create rule");
     }
   };
 
@@ -150,18 +157,26 @@ export default function RoutingPage() {
         { isActive: !rule.isActive },
       );
       setRules(rules.map((r) => (r.id === id ? updated : r)));
+      toast.success(updated.isActive ? "Rule enabled" : "Rule disabled");
     } catch (error) {
       console.error("Failed to update rule:", error);
+      toast.error("Failed to update rule");
     }
   };
 
-  const deleteRule = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteRule = async () => {
+    if (!businessId || !deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/routing/${id}`);
-      setRules(rules.filter((r) => r.id !== id));
+      await api.delete(`/businesses/${businessId}/routing/${deleteTarget.id}`);
+      setRules(rules.filter((r) => r.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      toast.success("Routing rule deleted");
     } catch (error) {
       console.error("Failed to delete rule:", error);
+      toast.error("Failed to delete rule");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -390,7 +405,7 @@ export default function RoutingPage() {
                       {rule.isActive ? "Disable" : "Enable"}
                     </button>
                     <button
-                      onClick={() => deleteRule(rule.id)}
+                      onClick={() => setDeleteTarget(rule)}
                       className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                     >
                       Delete
@@ -429,6 +444,16 @@ export default function RoutingPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Routing Rule"
+        message={`Are you sure you want to delete the rule "${deleteTarget?.name}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteRule}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import {
     Logger,
     NotFoundException
 } from "@nestjs/common";
+import { InteractiveType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateInteractiveDto } from "./dto/create-interactive.dto";
@@ -27,7 +28,7 @@ export class InteractiveService {
       data: {
         businessId,
         name: dto.name,
-        type: dto.type,
+        type: dto.type as InteractiveType,
         content: dto.content,
         buttons: dto.buttons,
         listItems: dto.listItems,
@@ -68,7 +69,12 @@ export class InteractiveService {
 
     const message = await this.prisma.interactiveMessage.update({
       where: { id: messageId },
-      data: dto,
+      data: {
+        ...dto,
+        ...(dto.type !== undefined && {
+          type: dto.type as InteractiveType,
+        }),
+      },
     });
 
     this.logger.log(`Interactive message updated: ${messageId}`);

@@ -29,6 +29,8 @@ jobs:
           node-version: '20'
           cache: 'pnpm'
       - run: pnpm install
+      - run: pnpm --filter @replypilot/api prisma:generate
+      - run: pnpm --filter @replypilot/api exec prisma validate
       - run: pnpm build
 
   test:
@@ -55,6 +57,10 @@ jobs:
           node-version: '20'
           cache: 'pnpm'
       - run: pnpm install
+      - run: pnpm --filter @replypilot/api prisma:generate
+      - run: pnpm --filter @replypilot/api exec prisma db push --skip-generate
+        env:
+          DATABASE_URL: postgresql://replypilot:replypilot_password@localhost:5432/replypilot_test?schema=public
       - run: pnpm test
         env:
           DATABASE_URL: postgresql://replypilot:replypilot_password@localhost:5432/replypilot_test?schema=public

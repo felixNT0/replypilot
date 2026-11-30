@@ -1,11 +1,11 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUrl } from "class-validator";
 
 export class UpdateInteractiveDto {
   @IsString()
   @IsOptional()
   name?: string;
 
-  @IsString()
+  @IsIn(["buttons", "list", "cta"])
   @IsOptional()
   type?: string;
 
@@ -21,7 +21,7 @@ export class UpdateInteractiveDto {
   @IsOptional()
   listItems?: string;
 
-  @IsString()
+  @IsUrl({ require_tld: false })
   @IsOptional()
   ctaUrl?: string;
 

@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -26,9 +28,13 @@ interface FAQ {
 
 export default function AutoRepliesPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [autoReplies, setAutoReplies] = useState<AutoReply[]>([]);
   const [faqs, setFAQs] = useState<FAQ[]>([]);
+  const [deleteReplyTarget, setDeleteReplyTarget] = useState<AutoReply | null>(null);
+  const [deleteFAQTarget, setDeleteFAQTarget] = useState<FAQ | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState<"replies" | "faqs">("replies");
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
@@ -94,8 +100,10 @@ export default function AutoRepliesPage() {
       setAutoReplies([...autoReplies, reply]);
       setNewReply({ keyword: "", response: "", matchType: "contains" });
       setIsAdding(false);
+      toast.success("Auto-reply added");
     } catch (error) {
       console.error("Failed to add auto-reply:", error);
+      toast.error("Failed to add auto-reply");
     }
   };
 
@@ -112,8 +120,10 @@ export default function AutoRepliesPage() {
       setFAQs([...faqs, faq]);
       setNewFAQ({ question: "", answer: "", category: "general" });
       setIsAdding(false);
+      toast.success("FAQ added");
     } catch (error) {
       console.error("Failed to add FAQ:", error);
+      toast.error("Failed to add FAQ");
     }
   };
 
@@ -129,8 +139,10 @@ export default function AutoRepliesPage() {
       });
 
       setAutoReplies(autoReplies.map(r => r.id === id ? updated : r));
+      toast.success(updated.isActive ? "Auto-reply enabled" : "Auto-reply disabled");
     } catch (error) {
       console.error("Failed to toggle reply status:", error);
+      toast.error("Failed to update auto-reply");
     }
   };
 
@@ -146,30 +158,44 @@ export default function AutoRepliesPage() {
       });
 
       setFAQs(faqs.map(f => f.id === id ? updated : f));
+      toast.success(updated.isActive ? "FAQ enabled" : "FAQ disabled");
     } catch (error) {
       console.error("Failed to toggle FAQ status:", error);
+      toast.error("Failed to update FAQ");
     }
   };
 
-  const deleteReply = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteReply = async () => {
+    if (!businessId || !deleteReplyTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/auto-replies/${id}`);
-      setAutoReplies(autoReplies.filter(r => r.id !== id));
+      await api.delete(`/businesses/${businessId}/auto-replies/${deleteReplyTarget.id}`);
+      setAutoReplies(autoReplies.filter(r => r.id !== deleteReplyTarget.id));
+      setDeleteReplyTarget(null);
+      toast.success("Auto-reply deleted");
     } catch (error) {
       console.error("Failed to delete auto-reply:", error);
+      toast.error("Failed to delete auto-reply");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const deleteFAQ = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteFAQ = async () => {
+    if (!businessId || !deleteFAQTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/faqs/${id}`);
-      setFAQs(faqs.filter(f => f.id !== id));
+      await api.delete(`/businesses/${businessId}/faqs/${deleteFAQTarget.id}`);
+      setFAQs(faqs.filter(f => f.id !== deleteFAQTarget.id));
+      setDeleteFAQTarget(null);
+      toast.success("FAQ deleted");
     } catch (error) {
       console.error("Failed to delete FAQ:", error);
+      toast.error("Failed to delete FAQ");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -390,7 +416,7 @@ export default function AutoRepliesPage() {
                           {reply.isActive ? "Disable" : "Enable"}
                         </button>
                         <button
-                          onClick={() => deleteReply(reply.id)}
+                          onClick={() => setDeleteReplyTarget(reply)}
                           className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                         >
                           Delete
@@ -447,7 +473,7 @@ export default function AutoRepliesPage() {
                           {faq.isActive ? "Disable" : "Enable"}
                         </button>
                         <button
-                          onClick={() => deleteFAQ(faq.id)}
+                          onClick={() => setDeleteFAQTarget(faq)}
                           className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                         >
                           Delete
@@ -461,6 +487,25 @@ export default function AutoRepliesPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleteReplyTarget !== null}
+        title="Delete Auto-Reply"
+        message={`Are you sure you want to delete the auto-reply for "${deleteReplyTarget?.keyword}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteReply}
+        onCancel={() => setDeleteReplyTarget(null)}
+        loading={deleting}
+      />
+      <ConfirmDialog
+        open={deleteFAQTarget !== null}
+        title="Delete FAQ"
+        message={`Are you sure you want to delete the FAQ "${deleteFAQTarget?.question}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteFAQ}
+        onCancel={() => setDeleteFAQTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { RoutingCondition } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateRoutingRuleDto } from "./dto/create-routing-rule.dto";
 import { EvaluateRoutingDto } from "./dto/evaluate-routing.dto";
@@ -17,7 +18,7 @@ export class RoutingService {
       data: {
         businessId,
         name: dto.name,
-        condition: dto.condition,
+        condition: dto.condition as RoutingCondition,
         keywords: dto.keywords,
         action: dto.action,
         priority: dto.priority || 1,
@@ -57,7 +58,12 @@ export class RoutingService {
 
     const rule = await this.prisma.routingRule.update({
       where: { id: ruleId },
-      data: dto,
+      data: {
+        ...dto,
+        ...(dto.condition !== undefined && {
+          condition: dto.condition as RoutingCondition,
+        }),
+      },
     });
 
     this.logger.log(`Routing rule updated: ${ruleId}`);

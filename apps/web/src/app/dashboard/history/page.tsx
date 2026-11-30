@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -33,6 +34,7 @@ interface Conversation {
 
 export default function HistoryPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,6 +128,7 @@ export default function HistoryPage() {
     a.download = `conversations-${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    toast.success("Conversations exported");
   };
 
   const getStatusColor = (status: string) => {

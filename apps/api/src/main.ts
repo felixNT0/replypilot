@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
+import { PrismaExceptionFilter } from "./common/filters/prisma.exception.filter";
 import "./common/interfaces/express-request.interface";
 import { UPLOAD_DIR } from "./modules/media/media.controller";
 
@@ -17,6 +18,10 @@ async function bootstrap() {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("X-XSS-Protection", "1; mode=block");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
     res.setHeader(
       "Permissions-Policy",
       "geolocation=(), microphone=(), camera=()",
@@ -53,9 +58,11 @@ async function bootstrap() {
     }),
   );
 
-  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalFilters(new PrismaExceptionFilter(), new AllExceptionsFilter());
 
-  const port = process.env.PORT || 3001;
+  app.enableShutdownHooks();
+
+  const port = process.env.PORT || 3002;
   await app.listen(port);
 
   const logger = new Logger("Bootstrap");

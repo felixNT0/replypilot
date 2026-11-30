@@ -2,37 +2,31 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-interface PrivacySetting {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  category: "data_retention" | "consent" | "encryption" | "access_control";
-}
-
 interface DataRequest {
   id: string;
-  type: "export" | "delete" | "rectify";
+  type: string;
   contactId: string;
   contactName: string;
-  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  status: string;
   requestedAt: string;
   completedAt?: string;
 }
 
 export default function PrivacyPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
-  const [settings, setSettings] = useState<PrivacySetting[]>([]);
   const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
   const [newRequest, setNewRequest] = useState({
     type: "export" as "export" | "delete" | "rectify",
     contactId: "",
@@ -57,63 +51,20 @@ export default function PrivacyPage() {
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
+      toast.error("Failed to load privacy data");
       setLoading(false);
     }
   };
 
   const fetchData = async (businessId: string) => {
     try {
-      // Privacy settings are static for now, data requests come from API
-      const mockSettings: PrivacySetting[] = [
-        {
-          id: "1",
-          name: "Data Retention Policy",
-          description: "Automatically delete conversations older than 90 days",
-          enabled: true,
-          category: "data_retention",
-        },
-        {
-          id: "2",
-          name: "Consent Management",
-          description: "Require explicit consent before storing customer data",
-          enabled: true,
-          category: "consent",
-        },
-        {
-          id: "3",
-          name: "End-to-End Encryption",
-          description: "Encrypt all messages in transit and at rest",
-          enabled: true,
-          category: "encryption",
-        },
-        {
-          id: "4",
-          name: "Role-Based Access Control",
-          description: "Restrict data access based on user roles",
-          enabled: true,
-          category: "access_control",
-        },
-        {
-          id: "5",
-          name: "Data Minimization",
-          description: "Collect only necessary customer information",
-          enabled: false,
-          category: "data_retention",
-        },
-        {
-          id: "6",
-          name: "Audit Logging",
-          description: "Log all data access and modifications",
-          enabled: true,
-          category: "access_control",
-        },
-      ];
-
-      const requestsData = await api.get<DataRequest[]>(`/businesses/${businessId}/data-requests`);
-      setSettings(mockSettings);
+      const requestsData = await api.get<DataRequest[]>(
+        `/businesses/${businessId}/data-requests`,
+      );
       setDataRequests(requestsData);
     } catch (error) {
       console.error("Failed to fetch data:", error);
+      toast.error("Failed to load data requests");
     } finally {
       setLoading(false);
     }
@@ -123,46 +74,42 @@ export default function PrivacyPage() {
     if (!businessId || !newRequest.contactId || !newRequest.contactName) return;
 
     try {
-      const request = await api.post<DataRequest>(`/businesses/${businessId}/data-requests`, {
-        type: newRequest.type,
-        contactId: newRequest.contactId,
-        contactName: newRequest.contactName,
-      });
+      const request = await api.post<DataRequest>(
+        `/businesses/${businessId}/data-requests`,
+        {
+          type: newRequest.type,
+          contactId: newRequest.contactId,
+          contactName: newRequest.contactName,
+        },
+      );
 
       setDataRequests([request, ...dataRequests]);
       setNewRequest({ type: "export", contactId: "", contactName: "" });
       setIsCreating(false);
+      toast.success("Data request created");
     } catch (error) {
       console.error("Failed to create data request:", error);
+      toast.error("Failed to create data request");
     }
-  };
-
-  const toggleSetting = (id: string) => {
-    setSettings(settings.map(s =>
-      s.id === id ? { ...s, enabled: !s.enabled } : s
-    ));
   };
 
   const processRequest = async (id: string) => {
     if (!businessId) return;
 
+    setProcessingId(id);
     try {
       await api.post(`/businesses/${businessId}/data-requests/${id}/process`);
-      setDataRequests(dataRequests.map(r =>
-        r.id === id ? { ...r, status: "PROCESSING" as const } : r
-      ));
+      setDataRequests(
+        dataRequests.map((r) =>
+          r.id === id ? { ...r, status: "PROCESSING" } : r,
+        ),
+      );
+      toast.success("Request is being processed");
     } catch (error) {
       console.error("Failed to process request:", error);
-    }
-  };
-
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case "data_retention": return "🗑️";
-      case "consent": return "✅";
-      case "encryption": return "🔒";
-      case "access_control": return "🔐";
-      default: return "⚙️";
+      toast.error("Failed to process request");
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -229,49 +176,9 @@ export default function PrivacyPage() {
             Privacy & GDPR Compliance
           </h2>
           <p className="mt-2 text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-            Manage data privacy settings and handle customer data requests
+            Handle customer data subject requests for data export, deletion,
+            and rectification
           </p>
-        </div>
-
-        {/* Privacy Settings */}
-        <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card p-6 rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border mb-6">
-          <h3 className="text-lg font-semibold text-whatsapp-gray dark:text-whatsapp-dark-text mb-4">
-            Privacy Settings
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {settings.map((setting) => (
-              <div
-                key={setting.id}
-                className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <span className="text-xl">{getCategoryIcon(setting.category)}</span>
-                      <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">
-                        {setting.name}
-                      </h4>
-                    </div>
-                    <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-                      {setting.description}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => toggleSetting(setting.id)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      setting.enabled ? "bg-whatsapp-green" : "bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        setting.enabled ? "translate-x-6" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Data Requests */}
@@ -294,7 +201,12 @@ export default function PrivacyPage() {
                   </label>
                   <select
                     value={newRequest.type}
-                    onChange={(e) => setNewRequest({ ...newRequest, type: e.target.value as any })}
+                    onChange={(e) =>
+                      setNewRequest({
+                        ...newRequest,
+                        type: e.target.value as "export" | "delete" | "rectify",
+                      })
+                    }
                     className="mt-1 block w-full px-4 py-3 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-whatsapp-green focus:border-transparent dark:bg-whatsapp-dark-input dark:text-whatsapp-dark-text transition-all"
                   >
                     <option value="export">Data Export</option>
@@ -308,7 +220,9 @@ export default function PrivacyPage() {
                   </label>
                   <Input
                     value={newRequest.contactId}
-                    onChange={(e) => setNewRequest({ ...newRequest, contactId: e.target.value })}
+                    onChange={(e) =>
+                      setNewRequest({ ...newRequest, contactId: e.target.value })
+                    }
                     placeholder="contact-123"
                   />
                 </div>
@@ -318,57 +232,73 @@ export default function PrivacyPage() {
                   </label>
                   <Input
                     value={newRequest.contactName}
-                    onChange={(e) => setNewRequest({ ...newRequest, contactName: e.target.value })}
+                    onChange={(e) =>
+                      setNewRequest({
+                        ...newRequest,
+                        contactName: e.target.value,
+                      })
+                    }
                     placeholder="John Doe"
                   />
                 </div>
               </div>
-              <Button onClick={handleCreateRequest}>Create Request</Button>
+              <Button
+                onClick={handleCreateRequest}
+                disabled={!newRequest.contactId || !newRequest.contactName}
+              >
+                Create Request
+              </Button>
             </div>
           )}
 
           <div className="mt-4 space-y-3">
-            {dataRequests.map((request) => (
-              <div
-                key={request.id}
-                className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-3 mb-1">
-                      <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">
-                        {getRequestTypeLabel(request.type)}
-                      </h4>
-                      <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(request.status)}`}>
-                        {request.status}
-                      </span>
+            {dataRequests.length === 0 ? (
+              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text text-center py-8">
+                No data requests yet. Create one to export or delete a
+                customer&apos;s data.
+              </p>
+            ) : (
+              dataRequests.map((request) => (
+                <div
+                  key={request.id}
+                  className="p-4 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-3 mb-1">
+                        <h4 className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">
+                          {getRequestTypeLabel(request.type)}
+                        </h4>
+                        <span
+                          className={`px-2 py-1 text-xs rounded-full ${getStatusColor(request.status)}`}
+                        >
+                          {request.status}
+                        </span>
+                      </div>
+                      <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
+                        {request.contactName} ({request.contactId})
+                      </p>
+                      <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
+                        Requested: {new Date(request.requestedAt).toLocaleString()}
+                        {request.completedAt &&
+                          ` • Completed: ${new Date(request.completedAt).toLocaleString()}`}
+                      </p>
                     </div>
-                    <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-                      {request.contactName} ({request.contactId})
-                    </p>
-                    <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
-                      Requested: {new Date(request.requestedAt).toLocaleString()}
-                      {request.completedAt && ` • Completed: ${new Date(request.completedAt).toLocaleString()}`}
-                    </p>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    {request.status === "PENDING" && (
-                      <Button
-                        size="sm"
-                        onClick={() => processRequest(request.id)}
-                      >
-                        Process
-                      </Button>
-                    )}
-                    {request.status === "COMPLETED" && request.type === "export" && (
-                      <Button size="sm" variant="outline">
-                        Download
-                      </Button>
-                    )}
+                    <div className="flex items-center space-x-2">
+                      {request.status === "PENDING" && (
+                        <Button
+                          size="sm"
+                          onClick={() => processRequest(request.id)}
+                          disabled={processingId === request.id}
+                        >
+                          {processingId === request.id ? "Processing..." : "Process"}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -383,8 +313,9 @@ export default function PrivacyPage() {
                 Data Subject Rights
               </h4>
               <p>
-                Under GDPR, individuals have the right to access, rectify, erase, restrict processing,
-                and port their personal data. Use the Data Subject Requests section above to handle these requests.
+                Under GDPR, individuals have the right to access, rectify, erase,
+                restrict processing, and port their personal data. Use the Data
+                Subject Requests section above to handle these requests.
               </p>
             </div>
             <div>
@@ -392,8 +323,9 @@ export default function PrivacyPage() {
                 Data Retention
               </h4>
               <p>
-                Configure data retention policies to automatically delete old conversations and customer data
-                according to your business needs and legal requirements.
+                Contact the support team to configure data retention policies for
+                conversations and customer data according to your legal
+                requirements.
               </p>
             </div>
             <div>
@@ -401,8 +333,9 @@ export default function PrivacyPage() {
                 Consent Management
               </h4>
               <p>
-                Ensure you have proper consent before collecting and processing customer data.
-                Implement consent management tools to track and manage customer preferences.
+                Ensure you have proper consent before collecting and processing
+                customer data. Track consent preferences in your customer
+                records.
               </p>
             </div>
             <div>
@@ -410,8 +343,9 @@ export default function PrivacyPage() {
                 Data Breach Response
               </h4>
               <p>
-                In case of a data breach, you must notify the relevant supervisory authority within 72 hours
-                and inform affected individuals if the breach is likely to result in high risk.
+                In case of a data breach, you must notify the relevant supervisory
+                authority within 72 hours and inform affected individuals if the
+                breach is likely to result in high risk.
               </p>
             </div>
           </div>

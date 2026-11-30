@@ -1,6 +1,7 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { MailService } from "../../common/mail/mail.service";
+import { InviteStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateInviteDto } from "./dto/create-invite.dto";
 import { UpdateInviteDto } from "./dto/update-invite.dto";
@@ -16,13 +17,17 @@ export class TeamService {
   ) {}
 
   async createInvite(businessId: string, userId: string, dto: CreateInviteDto) {
-    await this.verifyBusinessAccess(businessId, userId);
+    await this.verifyAdminAccess(businessId, userId);
+
+    if (dto.role === "OWNER") {
+      throw new ForbiddenException("Cannot invite a new owner");
+    }
 
     const invite = await this.prisma.teamInvite.create({
       data: {
         businessId,
         email: dto.email,
-        role: dto.role || "AGENT",
+        role: (dto.role || "AGENT") as UserRole,
         status: "PENDING",
         invitedBy: userId,
       },
@@ -83,11 +88,18 @@ export class TeamService {
   }
 
   async updateInvite(inviteId: string, businessId: string, userId: string, dto: UpdateInviteDto) {
-    await this.verifyBusinessAccess(businessId, userId);
+    await this.verifyAdminAccess(businessId, userId);
+
+    if (dto.role === "OWNER") {
+      throw new ForbiddenException("Cannot assign owner role via invite");
+    }
 
     const invite = await this.prisma.teamInvite.update({
       where: { id: inviteId },
-      data: dto,
+      data: {
+        ...(dto.role !== undefined && { role: dto.role as UserRole }),
+        ...(dto.status !== undefined && { status: dto.status as InviteStatus }),
+      },
     });
 
     this.logger.log(`Team invite updated: ${inviteId}`);
@@ -95,7 +107,7 @@ export class TeamService {
   }
 
   async deleteInvite(inviteId: string, businessId: string, userId: string) {
-    await this.verifyBusinessAccess(businessId, userId);
+    await this.verifyAdminAccess(businessId, userId);
 
     await this.prisma.teamInvite.delete({
       where: { id: inviteId },
@@ -135,6 +147,16 @@ export class TeamService {
 
     if (!membership) {
       throw new NotFoundException("Business not found or access denied");
+    }
+
+    return membership;
+  }
+
+  private async verifyAdminAccess(businessId: string, userId: string) {
+    const membership = await this.verifyBusinessAccess(businessId, userId);
+
+    if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+      throw new ForbiddenException("Only owners and admins can manage invites");
     }
 
     return membership;

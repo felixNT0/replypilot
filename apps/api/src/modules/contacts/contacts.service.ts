@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
@@ -15,7 +16,9 @@ export class ContactsService {
     const contact = await this.prisma.contact.create({
       data: {
         businessId,
-        ...dto,
+        whatsappNumber: dto.whatsappNumber.replace(/\D/g, ''),
+        name: dto.name,
+        metadata: dto.metadata as Prisma.InputJsonValue,
       },
     });
 

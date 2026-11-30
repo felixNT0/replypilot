@@ -77,7 +77,7 @@ describe("Environment Validation", () => {
     };
 
     const result = envSchema.parse(minimalEnv);
-    expect(result.PORT).toBe("3001");
+    expect(result.PORT).toBe("3002");
     expect(result.FRONTEND_URL).toBe("http://localhost:3000");
     expect(result.JWT_EXPIRES_IN).toBe("7d");
     expect(result.GEMINI_MODEL).toBe("gemini-1.5-flash");

@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ interface Contact {
 
 export default function ContactsPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,8 +86,10 @@ export default function ContactsPage() {
       setNewContact({ name: "", whatsappNumber: "", email: "", phone: "" });
       setIsAdding(false);
       fetchContacts(businessId);
+      toast.success("Contact added");
     } catch (error) {
       console.error("Failed to add contact:", error);
+      toast.error("Failed to add contact");
     }
   };
 

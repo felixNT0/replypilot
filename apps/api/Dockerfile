@@ -18,19 +18,24 @@ COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_module
 COPY package.json pnpm-workspace.yaml ./
 COPY apps/api ./apps/api
 COPY packages/shared ./packages/shared
-RUN pnpm --filter @replypilot/api prisma:generate \
+RUN pnpm --filter @replypilot/api exec prisma validate \
+ && pnpm --filter @replypilot/api prisma:generate \
  && pnpm --filter @replypilot/api build
 
 # Production runner
-FROM base AS runner
+FROM node:20-alpine AS runner
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build /app/apps/api/dist ./apps/api/dist
-COPY --from=build /app/apps/api/prisma ./apps/api/prisma
-COPY --from=build /app/packages/shared ./packages/shared
-COPY package.json pnpm-workspace.yaml ./
-RUN mkdir -p /app/apps/api/uploads
+RUN addgroup -S replypilot && adduser -S replypilot -G replypilot
+COPY --from=build --chown=replypilot:replypilot /app/node_modules ./node_modules
+COPY --from=build --chown=replypilot:replypilot /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build --chown=replypilot:replypilot /app/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=replypilot:replypilot /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build --chown=replypilot:replypilot /app/packages/shared ./packages/shared
+COPY --from=build --chown=replypilot:replypilot /app/package.json /app/pnpm-workspace.yaml ./
+RUN mkdir -p /app/apps/api/uploads && chown -R replypilot:replypilot /app/apps/api/uploads
+USER replypilot
 EXPOSE 3002
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:${PORT:-3002}/health || exit 1
 CMD ["node", "apps/api/dist/main.js"]

@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api, resolveFileUrl } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -19,8 +21,11 @@ interface MediaItem {
 
 export default function MediaPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<MediaItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -85,8 +90,10 @@ export default function MediaPage() {
       setMediaItems([mediaItem, ...mediaItems]);
       setSelectedFile(null);
       setUploadProgress(100);
+      toast.success("Media uploaded");
     } catch (error) {
       console.error("Failed to upload media:", error);
+      toast.error("Failed to upload media");
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
@@ -116,14 +123,20 @@ export default function MediaPage() {
     }
   };
 
-  const deleteMedia = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteMedia = async () => {
+    if (!businessId || !deleteTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/media/${id}`);
-      setMediaItems(mediaItems.filter(m => m.id !== id));
+      await api.delete(`/businesses/${businessId}/media/${deleteTarget.id}`);
+      setMediaItems(mediaItems.filter(m => m.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      toast.success("Media deleted");
     } catch (error) {
       console.error("Failed to delete media:", error);
+      toast.error("Failed to delete media");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -240,7 +253,7 @@ export default function MediaPage() {
                     variant="outline"
                     size="sm"
                     className="flex-1 text-red-600 hover:text-red-700"
-                    onClick={() => deleteMedia(item.id)}
+                    onClick={() => setDeleteTarget(item)}
                   >
                     Delete
                   </Button>
@@ -257,6 +270,16 @@ export default function MediaPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Media"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteMedia}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

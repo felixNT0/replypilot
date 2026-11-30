@@ -9,7 +9,14 @@ export function getSocket(token: string): Socket {
     socket = io(API_URL, {
       auth: { token },
       transports: ["websocket"],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
     });
+  }
+  if (!socket.connected) {
+    socket.connect();
   }
   return socket;
 }

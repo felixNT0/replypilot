@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -27,6 +28,7 @@ const emptyForm = {
 
 export default function WhatsAppConfigPage() {
   const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -104,8 +106,14 @@ export default function WhatsAppConfigPage() {
           ? "WhatsApp account updated successfully."
           : "WhatsApp account connected successfully.",
       );
+      toast.success(
+        account
+          ? "WhatsApp account updated"
+          : "WhatsApp account connected",
+      );
     } catch (err: any) {
       setError(err.message || "Failed to save WhatsApp account");
+      toast.error(err.message || "Failed to save WhatsApp account");
     } finally {
       setLoading(false);
     }
@@ -120,8 +128,10 @@ export default function WhatsAppConfigPage() {
       setAccount(null);
       setForm(emptyForm);
       setMessage("WhatsApp account disconnected.");
+      toast.success("WhatsApp account disconnected");
     } catch (err: any) {
       setError(err.message || "Failed to disconnect");
+      toast.error(err.message || "Failed to disconnect");
     } finally {
       setLoading(false);
     }

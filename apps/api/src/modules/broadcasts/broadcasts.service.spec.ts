@@ -18,6 +18,7 @@ describe('BroadcastsService', () => {
       findFirst: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       delete: jest.fn(),
     },
     businessMember: {
@@ -200,7 +201,7 @@ describe('BroadcastsService', () => {
       const result = await service.send(broadcastId, businessId, userId);
 
       expect(result.totalRecipients).toBe(2);
-      expect(mockPrisma.broadcast.update).toHaveBeenCalledWith(
+      expect(mockPrisma.broadcast.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: 'SENDING' }),
         }),

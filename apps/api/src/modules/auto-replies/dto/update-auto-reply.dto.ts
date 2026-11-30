@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString } from "class-validator";
 
 export class UpdateAutoReplyDto {
   @IsString()
@@ -9,7 +9,7 @@ export class UpdateAutoReplyDto {
   @IsOptional()
   response?: string;
 
-  @IsString()
+  @IsIn(["exact", "contains", "startsWith"])
   @IsOptional()
   matchType?: string;
 

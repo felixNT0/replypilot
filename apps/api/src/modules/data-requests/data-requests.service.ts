@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { DataRequestStatus, DataRequestType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateDataRequestDto } from "./dto/create-data-request.dto";
 import { UpdateDataRequestDto } from "./dto/update-data-request.dto";
@@ -15,7 +16,7 @@ export class DataRequestsService {
     const request = await this.prisma.dataRequest.create({
       data: {
         businessId,
-        type: dto.type,
+        type: dto.type as DataRequestType,
         contactId: dto.contactId,
         contactName: dto.contactName,
         status: "PENDING",
@@ -55,7 +56,14 @@ export class DataRequestsService {
 
     const request = await this.prisma.dataRequest.update({
       where: { id: requestId },
-      data: dto,
+      data: {
+        ...(dto.status !== undefined && {
+          status: dto.status as DataRequestStatus,
+        }),
+        ...(dto.completedAt !== undefined && {
+          completedAt: new Date(dto.completedAt),
+        }),
+      },
     });
 
     this.logger.log(`Data request updated: ${requestId}`);

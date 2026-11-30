@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { useSocket } from "@/context/socket-context";
 import { api } from "@/lib/api";
@@ -45,6 +47,7 @@ interface InternalNote {
 export default function InboxPage() {
   const { user } = useAuth();
   const { socket } = useSocket();
+  const { toast } = useToast();
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] =
@@ -56,6 +59,8 @@ export default function InboxPage() {
   const [notes, setNotes] = useState<InternalNote[]>([]);
   const [noteText, setNoteText] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [deleteNoteTarget, setDeleteNoteTarget] = useState<InternalNote | null>(null);
+  const [deletingNote, setDeletingNote] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -156,20 +161,29 @@ export default function InboxPage() {
       );
       setNoteText("");
       fetchNotes(selectedConversation.id);
+      toast.success("Note added");
     } catch (error) {
       console.error("Failed to add note:", error);
+      toast.error("Failed to add note");
     }
   };
 
-  const deleteNote = async (noteId: string) => {
-    if (!selectedConversation || !businessId) return;
+  const confirmDeleteNote = async () => {
+    if (!selectedConversation || !businessId || !deleteNoteTarget) return;
+
+    setDeletingNote(true);
     try {
       await api.delete(
-        `/businesses/${businessId}/conversations/${selectedConversation.id}/notes/${noteId}`,
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/notes/${deleteNoteTarget.id}`,
       );
       fetchNotes(selectedConversation.id);
+      setDeleteNoteTarget(null);
+      toast.success("Note deleted");
     } catch (error) {
       console.error("Failed to delete note:", error);
+      toast.error("Failed to delete note");
+    } finally {
+      setDeletingNote(false);
     }
   };
 
@@ -186,8 +200,10 @@ export default function InboxPage() {
       setMessage("");
       // Refresh conversation
       await selectConversation(selectedConversation);
+      toast.success("Message sent");
     } catch (error) {
       console.error("Failed to send message:", error);
+      toast.error("Failed to send message");
     }
   };
 
@@ -202,8 +218,10 @@ export default function InboxPage() {
         },
       );
       await selectConversation(selectedConversation);
+      toast.success("Conversation taken over");
     } catch (error) {
       console.error("Failed to take over conversation:", error);
+      toast.error("Failed to take over conversation");
     }
   };
 
@@ -240,8 +258,10 @@ export default function InboxPage() {
       );
       setMessage("");
       await selectConversation(selectedConversation);
+      toast.success("Media sent");
     } catch (error) {
       console.error("Failed to send media:", error);
+      toast.error("Failed to send media");
     } finally {
       setUploadingMedia(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -257,8 +277,10 @@ export default function InboxPage() {
         {},
       );
       await selectConversation(selectedConversation);
+      toast.success("AI mode resumed");
     } catch (error) {
       console.error("Failed to resume AI:", error);
+      toast.error("Failed to resume AI");
     }
   };
 
@@ -447,7 +469,7 @@ export default function InboxPage() {
                                   • {new Date(note.createdAt).toLocaleString()}
                                 </span>
                                 <button
-                                  onClick={() => deleteNote(note.id)}
+                                  onClick={() => setDeleteNoteTarget(note)}
                                   className="text-xs text-red-500 hover:text-red-600"
                                 >
                                   Delete
@@ -531,6 +553,16 @@ export default function InboxPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteNoteTarget !== null}
+        title="Delete Note"
+        message="Are you sure you want to delete this internal note?"
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteNote}
+        onCancel={() => setDeleteNoteTarget(null)}
+        loading={deletingNote}
+      />
     </div>
   );
 }

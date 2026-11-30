@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -27,9 +29,13 @@ interface Invite {
 
 export default function TeamPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [removeMemberTarget, setRemoveMemberTarget] = useState<TeamMember | null>(null);
+  const [cancelInviteTarget, setCancelInviteTarget] = useState<Invite | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -87,8 +93,10 @@ export default function TeamPage() {
       setInvites([...invites, invite]);
       setNewInvite({ email: "", role: "AGENT" });
       setIsAdding(false);
+      toast.success("Invite sent");
     } catch (error) {
       console.error("Failed to create invite:", error);
+      toast.error("Failed to send invite");
     }
   };
 
@@ -101,30 +109,44 @@ export default function TeamPage() {
       });
 
       setMembers(members.map(m => m.id === memberId ? updated : m));
+      toast.success("Role updated");
     } catch (error) {
       console.error("Failed to update role:", error);
+      toast.error("Failed to update role");
     }
   };
 
-  const removeMember = async (memberId: string) => {
-    if (!businessId) return;
+  const confirmRemoveMember = async () => {
+    if (!businessId || !removeMemberTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/team/members/${memberId}`);
-      setMembers(members.filter(m => m.id !== memberId));
+      await api.delete(`/businesses/${businessId}/team/members/${removeMemberTarget.id}`);
+      setMembers(members.filter(m => m.id !== removeMemberTarget.id));
+      setRemoveMemberTarget(null);
+      toast.success("Team member removed");
     } catch (error) {
       console.error("Failed to remove member:", error);
+      toast.error("Failed to remove member");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const cancelInvite = async (inviteId: string) => {
-    if (!businessId) return;
+  const confirmCancelInvite = async () => {
+    if (!businessId || !cancelInviteTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/team/invites/${inviteId}`);
-      setInvites(invites.filter(i => i.id !== inviteId));
+      await api.delete(`/businesses/${businessId}/team/invites/${cancelInviteTarget.id}`);
+      setInvites(invites.filter(i => i.id !== cancelInviteTarget.id));
+      setCancelInviteTarget(null);
+      toast.success("Invite cancelled");
     } catch (error) {
       console.error("Failed to cancel invite:", error);
+      toast.error("Failed to cancel invite");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -329,7 +351,7 @@ export default function TeamPage() {
                         <option value="VIEWER">Viewer</option>
                       </select>
                       <button
-                        onClick={() => removeMember(member.id)}
+                        onClick={() => setRemoveMemberTarget(member)}
                         className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                       >
                         Remove
@@ -377,7 +399,7 @@ export default function TeamPage() {
                         {invite.status}
                       </span>
                       <button
-                        onClick={() => cancelInvite(invite.id)}
+                        onClick={() => setCancelInviteTarget(invite)}
                         className="px-3 py-1 text-xs bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400 rounded hover:bg-red-200 dark:hover:bg-red-900/30"
                       >
                         Cancel
@@ -390,6 +412,25 @@ export default function TeamPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={removeMemberTarget !== null}
+        title="Remove Team Member"
+        message={`Are you sure you want to remove ${removeMemberTarget?.name} from the team?`}
+        confirmLabel="Remove"
+        onConfirm={confirmRemoveMember}
+        onCancel={() => setRemoveMemberTarget(null)}
+        loading={deleting}
+      />
+      <ConfirmDialog
+        open={cancelInviteTarget !== null}
+        title="Cancel Invite"
+        message={`Are you sure you want to cancel the invite for ${cancelInviteTarget?.email}?`}
+        confirmLabel="Cancel Invite"
+        onConfirm={confirmCancelInvite}
+        onCancel={() => setCancelInviteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

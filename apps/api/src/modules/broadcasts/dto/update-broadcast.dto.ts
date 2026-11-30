@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from "class-validator";
+import { IsIn, IsOptional, IsString } from "class-validator";
 
 export class UpdateBroadcastDto {
   @IsString()
@@ -9,7 +9,7 @@ export class UpdateBroadcastDto {
   @IsOptional()
   message?: string;
 
-  @IsString()
+  @IsIn(["all", "vip", "subscribers", "inactive"])
   @IsOptional()
   audience?: string;
 

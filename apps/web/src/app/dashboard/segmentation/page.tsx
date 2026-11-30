@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -23,9 +25,13 @@ interface ContactGroup {
 
 export default function SegmentationPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [tags, setTags] = useState<ContactTag[]>([]);
   const [groups, setGroups] = useState<ContactGroup[]>([]);
+  const [deleteTagTarget, setDeleteTagTarget] = useState<ContactTag | null>(null);
+  const [deleteGroupTarget, setDeleteGroupTarget] = useState<ContactGroup | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState<"tags" | "groups">("tags");
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
@@ -90,8 +96,10 @@ export default function SegmentationPage() {
       setTags([...tags, tag]);
       setNewTag({ name: "", color: "#25D366", description: "" });
       setIsAdding(false);
+      toast.success("Tag added");
     } catch (error) {
       console.error("Failed to add tag:", error);
+      toast.error("Failed to add tag");
     }
   };
 
@@ -107,30 +115,44 @@ export default function SegmentationPage() {
       setGroups([...groups, group]);
       setNewGroup({ name: "", description: "" });
       setIsAdding(false);
+      toast.success("Group added");
     } catch (error) {
       console.error("Failed to add group:", error);
+      toast.error("Failed to add group");
     }
   };
 
-  const deleteTag = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteTag = async () => {
+    if (!businessId || !deleteTagTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/segmentation/tags/${id}`);
-      setTags(tags.filter(t => t.id !== id));
+      await api.delete(`/businesses/${businessId}/segmentation/tags/${deleteTagTarget.id}`);
+      setTags(tags.filter(t => t.id !== deleteTagTarget.id));
+      setDeleteTagTarget(null);
+      toast.success("Tag deleted");
     } catch (error) {
       console.error("Failed to delete tag:", error);
+      toast.error("Failed to delete tag");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const deleteGroup = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteGroup = async () => {
+    if (!businessId || !deleteGroupTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/segmentation/groups/${id}`);
-      setGroups(groups.filter(g => g.id !== id));
+      await api.delete(`/businesses/${businessId}/segmentation/groups/${deleteGroupTarget.id}`);
+      setGroups(groups.filter(g => g.id !== deleteGroupTarget.id));
+      setDeleteGroupTarget(null);
+      toast.success("Group deleted");
     } catch (error) {
       console.error("Failed to delete group:", error);
+      toast.error("Failed to delete group");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -314,7 +336,7 @@ export default function SegmentationPage() {
                     </h3>
                   </div>
                   <button
-                    onClick={() => deleteTag(tag.id)}
+                    onClick={() => setDeleteTagTarget(tag)}
                     className="text-red-500 hover:text-red-700 text-sm"
                   >
                     Delete
@@ -342,7 +364,7 @@ export default function SegmentationPage() {
                     {group.name}
                   </h3>
                   <button
-                    onClick={() => deleteGroup(group.id)}
+                    onClick={() => setDeleteGroupTarget(group)}
                     className="text-red-500 hover:text-red-700 text-sm"
                   >
                     Delete
@@ -361,6 +383,25 @@ export default function SegmentationPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={deleteTagTarget !== null}
+        title="Delete Tag"
+        message={`Are you sure you want to delete the tag "${deleteTagTarget?.name}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteTag}
+        onCancel={() => setDeleteTagTarget(null)}
+        loading={deleting}
+      />
+      <ConfirmDialog
+        open={deleteGroupTarget !== null}
+        title="Delete Group"
+        message={`Are you sure you want to delete the group "${deleteGroupTarget?.name}"? This will remove the grouping for its contacts.`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteGroup}
+        onCancel={() => setDeleteGroupTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

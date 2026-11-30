@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -21,8 +23,11 @@ interface InteractiveMessage {
 
 export default function InteractivePage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const [messages, setMessages] = useState<InteractiveMessage[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<InteractiveMessage | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -107,9 +112,10 @@ export default function InteractivePage() {
         { conversationId: sendTarget.conversationId },
       );
       setSendTarget(null);
+      toast.success("Interactive message sent");
     } catch (error: any) {
       console.error("Failed to send interactive message:", error);
-      alert(error.message || "Failed to send message");
+      toast.error(error.message || "Failed to send message");
       setSendTarget({ ...sendTarget, sending: false });
     }
   };
@@ -139,19 +145,27 @@ export default function InteractivePage() {
         ctaTitle: "",
       });
       setIsCreating(false);
+      toast.success("Interactive message created");
     } catch (error) {
       console.error("Failed to create message:", error);
+      toast.error("Failed to create interactive message");
     }
   };
 
-  const deleteMessage = async (id: string) => {
-    if (!businessId) return;
+  const confirmDeleteMessage = async () => {
+    if (!businessId || !deleteTarget) return;
 
+    setDeleting(true);
     try {
-      await api.delete(`/businesses/${businessId}/interactive/${id}`);
-      setMessages(messages.filter(m => m.id !== id));
+      await api.delete(`/businesses/${businessId}/interactive/${deleteTarget.id}`);
+      setMessages(messages.filter(m => m.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      toast.success("Interactive message deleted");
     } catch (error) {
       console.error("Failed to delete message:", error);
+      toast.error("Failed to delete message");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -424,7 +438,7 @@ export default function InteractivePage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => deleteMessage(message.id)}
+                  onClick={() => setDeleteTarget(message)}
                   className="text-red-500 hover:text-red-700 text-sm"
                 >
                   Delete
@@ -528,6 +542,16 @@ export default function InteractivePage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Interactive Message"
+        message={`Are you sure you want to delete "${deleteTarget?.name}"?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteMessage}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

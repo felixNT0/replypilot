@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { MediaType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { UploadMediaDto } from "./dto/upload-media.dto";
 
@@ -15,7 +16,7 @@ export class MediaService {
       data: {
         businessId,
         name: dto.name,
-        type: dto.type,
+        type: dto.type as MediaType,
         size: dto.size,
         url: dto.url,
         uploadedBy: userId,

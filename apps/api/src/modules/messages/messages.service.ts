@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     ForbiddenException,
     Injectable,
     Logger,
@@ -253,6 +254,20 @@ export class MessagesService {
 
   private resolveMediaUrl(url: string): string {
     if (url.startsWith("http://") || url.startsWith("https://")) {
+      const parsed = new URL(url);
+      const host = parsed.hostname;
+      const isPrivate =
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "::1" ||
+        host.endsWith(".local") ||
+        /^10\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+        host.startsWith("169.254.");
+      if (isPrivate) {
+        throw new BadRequestException("Media URL must be publicly accessible");
+      }
       return url;
     }
     const base =
