@@ -5,7 +5,6 @@ import { DataRequestsService } from './data-requests.service';
 
 describe('DataRequestsService', () => {
   let service: DataRequestsService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     dataRequest: {
@@ -31,7 +30,6 @@ describe('DataRequestsService', () => {
     }).compile();
 
     service = module.get<DataRequestsService>(DataRequestsService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

@@ -75,7 +75,8 @@ export class WebsocketsGateway
       if (!this.userSockets.has(userId)) {
         this.userSockets.set(userId, new Set());
       }
-      this.userSockets.get(userId)!.add(client.id);
+      const sockets = this.userSockets.get(userId);
+      if (sockets) sockets.add(client.id);
 
       client.data.userId = userId;
       client.data.connectedAt = Date.now();
@@ -83,7 +84,7 @@ export class WebsocketsGateway
       this.logger.log(
         `User connected: ${userId}, socket: ${client.id} from ${client.handshake.address}`,
       );
-    } catch (error) {
+    } catch {
       this.logger.warn(
         `Connection rejected: Invalid token from ${client.handshake.address}`,
       );

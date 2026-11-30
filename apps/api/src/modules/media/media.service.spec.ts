@@ -5,7 +5,6 @@ import { MediaService } from './media.service';
 
 describe('MediaService', () => {
   let service: MediaService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     mediaFile: {
@@ -31,7 +30,6 @@ describe('MediaService', () => {
     }).compile();
 
     service = module.get<MediaService>(MediaService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

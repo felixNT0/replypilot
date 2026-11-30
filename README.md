@@ -185,14 +185,31 @@ replypilot/
 
 ### Media
 - `GET /businesses/:id/media` - List media files
-- `POST /businesses/:id/media` - Upload media
+- `POST /businesses/:id/media/upload` - Upload media (multipart)
+- `POST /businesses/:id/media` - Register media metadata
 - `GET /businesses/:id/media/:mediaId` - Get media file
 - `DELETE /businesses/:id/media/:mediaId` - Delete media
+- `POST /businesses/:id/conversations/:conversationId/messages/send-media` - Send media via WhatsApp
 
 ### Interactive Messages
 - `GET /businesses/:id/interactive` - List interactive messages
 - `POST /businesses/:id/interactive` - Create interactive message
 - `DELETE /businesses/:id/interactive/:messageId` - Delete interactive message
+- `POST /businesses/:id/interactive/:messageId/send` - Send to a conversation
+
+### WhatsApp Account
+- `POST /businesses/:id/whatsapp/account` - Connect WhatsApp Business account
+- `GET /businesses/:id/whatsapp/account` - Get account (credentials masked)
+- `PUT /businesses/:id/whatsapp/account` - Update credentials
+- `DELETE /businesses/:id/whatsapp/account` - Disconnect
+
+### Analytics
+- `GET /businesses/:id/analytics/overview` - Messages, conversations, response times, top contacts
+
+### Internal Notes
+- `GET /businesses/:id/conversations/:conversationId/notes` - List notes
+- `POST /businesses/:id/conversations/:conversationId/notes` - Add note
+- `DELETE /businesses/:id/conversations/:conversationId/notes/:noteId` - Delete own note
 
 ### Team Management
 - `GET /businesses/:id/team/members` - List team members
@@ -211,6 +228,11 @@ replypilot/
 - `POST /ai/sentiment` - Analyze message sentiment
 - `POST /ai/translate` - Translate text
 - `POST /ai/insights` - Generate business insights
+- `POST /ai/conversation-sentiment` - Analyze recent inbound messages
+
+### Webhooks
+- `GET /webhooks/whatsapp` - Meta webhook verification
+- `POST /webhooks/whatsapp` - Inbound messages/statuses (HMAC-verified)
 
 ## Database Schema
 
@@ -233,7 +255,9 @@ The application uses PostgreSQL with Prisma ORM. Key models include:
 - **RoutingRule** - Smart routing rules
 - **TeamInvite** - Team member invitations
 - **DataRequest** - GDPR data requests
+- **InternalNote** - Internal conversation notes
 - **AIConfiguration** - AI settings per business
+- **WhatsAppAccount / WhatsAppPhoneNumber** - Per-business Meta credentials
 
 ## Testing
 
@@ -265,10 +289,30 @@ pnpm build
 pnpm start
 ```
 
-### Docker (Optional)
+### Docker
+
+Per-service Dockerfiles are included (`apps/api/Dockerfile`, `apps/web/Dockerfile`).
+The app uses a hosted Postgres (Neon) — no local database required.
+
 ```bash
-docker-compose up
+# Build and run both services (reads .env at repo root)
+docker compose --profile app up -d --build
+
+# Optional: fully-local Postgres for development
+docker compose --profile localdb up -d postgres
 ```
+
+Required env vars are documented in `apps/api/.env.example` and `apps/web/.env.example`.
+
+### Production checklist
+
+1. Set `DATABASE_URL` to your Neon pooled connection string
+2. Set a strong `JWT_SECRET` (≥32 chars)
+3. Connect a WhatsApp Business account per business (dashboard → WhatsApp, or `POST /businesses/:id/whatsapp/account`)
+4. Point the Meta webhook to `https://<api-domain>/webhooks/whatsapp` and subscribe to `messages`
+5. Set `SMTP_*` vars for real invite emails (optional — logs only when unset)
+6. Set `PUBLIC_API_URL` to the public API URL so WhatsApp media links resolve
+7. Rotate any credentials that were committed to `.env` during development
 
 ## Environment Variables
 

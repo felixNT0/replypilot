@@ -43,21 +43,19 @@ export default function HistoryPage() {
     end: "",
   });
 
-  const [businessId, setBusinessId] = useState<string | null>(null);
-
   useEffect(() => {
     if (!user) {
       router.push("/login");
       return;
     }
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   const fetchBusinesses = async () => {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
         fetchConversations(businesses[0].id);
       } else {
         setLoading(false);

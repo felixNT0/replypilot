@@ -5,7 +5,6 @@ import { BusinessesService } from "./businesses.service";
 
 describe("BusinessesService", () => {
   let service: BusinessesService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     business: {
@@ -32,7 +31,6 @@ describe("BusinessesService", () => {
     }).compile();
 
     service = module.get<BusinessesService>(BusinessesService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

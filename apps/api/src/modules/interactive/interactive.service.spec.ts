@@ -10,7 +10,6 @@ jest.mock('../whatsapp/whatsapp.service', () => ({
 
 describe('InteractiveService', () => {
   let service: InteractiveService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     interactiveMessage: {
@@ -42,7 +41,6 @@ describe('InteractiveService', () => {
     }).compile();
 
     service = module.get<InteractiveService>(InteractiveService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

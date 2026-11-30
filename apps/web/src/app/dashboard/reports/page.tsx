@@ -110,7 +110,13 @@ export default function ReportsPage() {
         })
         .sort((a, b) => b._date.getTime() - a._date.getTime());
 
-      setRows(filtered.map(({ _date, ...rest }) => rest));
+      setRows(
+        filtered.map((c) => {
+          const { _date, ...rest } = c;
+          void _date;
+          return rest;
+        }),
+      );
     } catch (err) {
       console.error("Failed to generate report:", err);
       setError("Failed to generate report. Please try again.");

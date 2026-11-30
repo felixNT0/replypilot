@@ -5,7 +5,6 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 
 describe('SegmentationService', () => {
   let service: SegmentationService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     contactTag: {
@@ -37,7 +36,6 @@ describe('SegmentationService', () => {
     }).compile();
 
     service = module.get<SegmentationService>(SegmentationService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

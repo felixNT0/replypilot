@@ -51,7 +51,7 @@ export class PrismaService
     try {
       await this.$disconnect();
       this.logger.log("Database disconnected");
-    } catch (error) {
+    } catch {
       this.logger.warn("Error disconnecting from database");
     }
   }

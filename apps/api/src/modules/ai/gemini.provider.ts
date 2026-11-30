@@ -33,7 +33,13 @@ export class GeminiProvider implements AiProvider {
     options?: AiOptions,
   ): Promise<string> {
     try {
-      const model = this.client.getGenerativeModel({ model: this.modelName });
+      const model = this.client.getGenerativeModel({
+        model: this.modelName,
+        generationConfig: {
+          temperature: options?.temperature,
+          maxOutputTokens: options?.maxTokens,
+        },
+      });
 
       const systemPrompt = this.buildSystemPrompt(businessKnowledge);
       const conversationContext =

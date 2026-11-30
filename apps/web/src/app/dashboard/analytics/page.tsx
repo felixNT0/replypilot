@@ -43,7 +43,6 @@ export default function AnalyticsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
-  const [businessId, setBusinessId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -59,7 +58,6 @@ export default function AnalyticsPage() {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
         fetchAnalytics(businesses[0].id);
       }
     } catch (error) {

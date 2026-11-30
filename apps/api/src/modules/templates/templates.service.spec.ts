@@ -5,7 +5,6 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 
 describe('TemplatesService', () => {
   let service: TemplatesService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     messageTemplate: {
@@ -32,7 +31,6 @@ describe('TemplatesService', () => {
     }).compile();
 
     service = module.get<TemplatesService>(TemplatesService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

@@ -4,7 +4,6 @@ import { HealthController } from "./health.controller";
 
 describe("HealthController", () => {
   let controller: HealthController;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     $queryRaw: jest.fn(),
@@ -22,7 +21,6 @@ describe("HealthController", () => {
     }).compile();
 
     controller = module.get<HealthController>(HealthController);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

@@ -5,7 +5,6 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 
 describe('AutoRepliesService', () => {
   let service: AutoRepliesService;
-  let prisma: PrismaService;
 
   const mockPrisma = {
     autoReply: {
@@ -32,7 +31,6 @@ describe('AutoRepliesService', () => {
     }).compile();
 
     service = module.get<AutoRepliesService>(AutoRepliesService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

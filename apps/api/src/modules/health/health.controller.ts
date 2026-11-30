@@ -7,7 +7,7 @@ export class HealthController {
 
   @Get()
   async check() {
-    let dbStatus = "disconnected";
+    let dbStatus: string;
     let dbError: string | undefined;
 
     try {
