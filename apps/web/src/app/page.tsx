@@ -6,6 +6,32 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ReplyPilot",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web",
+  "description":
+    "AI-powered WhatsApp customer support platform with automated replies, broadcasts, templates, routing, sentiment analysis, and team inbox.",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD",
+  },
+  "featureList": [
+    "AI auto-replies powered by Google Gemini",
+    "WhatsApp Business API integration",
+    "Broadcast messaging",
+    "Message templates",
+    "Smart routing and assignment",
+    "Sentiment analysis",
+    "Team collaboration inbox",
+    "Analytics and reporting",
+    "GDPR data subject requests",
+  ],
+};
+
 export default function Home() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -27,6 +53,10 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24 bg-whatsapp-chat-bg dark:bg-whatsapp-dark-bg">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="max-w-3xl text-center space-y-8">
         <div className="flex justify-end">
           <button
