@@ -8,7 +8,7 @@ import "./common/interfaces/express-request.interface";
 import { UPLOAD_DIR } from "./modules/media/media.controller";
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 
   app.useStaticAssets(UPLOAD_DIR, { prefix: "/uploads/" });
 

@@ -1,0 +1,274 @@
+"use client";
+
+import { PageLoader } from "@/components/ui/page-loader";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth-context";
+import { useToast } from "@/components/ui/toast";
+import { api } from "@/lib/api";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+
+type Plan = {
+  id: string;
+  key: string;
+  displayName: string;
+  description: string | null;
+  priceMonthlyUsd: number;
+  priceMonthlyNgn: number;
+  maxContacts: number | null;
+  maxBroadcastsPerMonth: number | null;
+  maxTeamMembers: number | null;
+  features: string[] | null;
+  sortOrder: number;
+};
+
+type SubscriptionInfo = {
+  subscription: {
+    id: string;
+    status: string;
+    provider: string | null;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+  effectivePlan: Plan | null;
+  isPaying: boolean;
+};
+
+const PROVIDERS = [
+  { id: "stripe", label: "Stripe", hint: "Cards · USD" },
+  { id: "paystack", label: "Paystack", hint: "Cards · Bank · NGN" },
+  { id: "flutterwave", label: "Flutterwave", hint: "Cards · Mobile money · NGN" },
+] as const;
+
+function formatPrice(usd: number, ngn: number, provider: string) {
+  if (provider === "stripe") {
+    return usd === 0 ? "Free" : `$${(usd / 100).toFixed(0)}/mo`;
+  }
+  return ngn === 0 ? "Free" : `₦${(ngn / 100).toLocaleString()}/mo`;
+}
+
+function BillingContent() {
+  const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [businessId, setBusinessId] = useState<string | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [subInfo, setSubInfo] = useState<SubscriptionInfo | null>(null);
+  const [provider, setProvider] = useState<string>("stripe");
+  const [loading, setLoading] = useState(true);
+  const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/login");
+  }, [user, authLoading, router]);
+
+  useEffect(() => {
+    const status = searchParams.get("checkout");
+    if (status === "success") {
+      toast.success("Payment received! Your plan will activate shortly.");
+      router.replace("/dashboard/billing");
+    } else if (status === "cancelled") {
+      toast.info("Checkout cancelled — no charge was made.");
+      router.replace("/dashboard/billing");
+    }
+  }, [searchParams, toast, router]);
+
+  const load = useCallback(async () => {
+    try {
+      const businesses = await api.get<any[]>("/businesses");
+      if (businesses.length === 0) {
+        setLoading(false);
+        return;
+      }
+      const bid = businesses[0].id;
+      setBusinessId(bid);
+      const [planList, sub] = await Promise.all([
+        api.get<Plan[]>("/billing/plans"),
+        api.get<SubscriptionInfo>(`/billing/businesses/${bid}/subscription`),
+      ]);
+      setPlans(planList);
+      setSubInfo(sub);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to load billing");
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
+
+  const checkout = async (planKey: string) => {
+    if (!businessId) return;
+    setCheckingOut(planKey);
+    try {
+      const res = await api.post<{ checkoutUrl: string }>(
+        `/billing/businesses/${businessId}/checkout`,
+        { planKey, provider },
+      );
+      window.location.href = res.checkoutUrl;
+    } catch (err: any) {
+      toast.error(err.message || "Checkout failed");
+      setCheckingOut(null);
+    }
+  };
+
+  const cancel = async () => {
+    if (!businessId) return;
+    setCancelling(true);
+    try {
+      await api.post(`/billing/businesses/${businessId}/cancel`);
+      toast.success("Subscription will cancel at the end of the period");
+      load();
+    } catch (err: any) {
+      toast.error(err.message || "Cancel failed");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  if (authLoading || loading) return <PageLoader label="Loading billing..." />;
+
+  const currentPlanKey = subInfo?.effectivePlan?.key || "free";
+  const activeSub = subInfo?.subscription;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">
+          Billing & Plans
+        </h1>
+        <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
+          Manage your ReplyPilot subscription
+        </p>
+      </div>
+
+      {/* Current plan */}
+      <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-xl border border-whatsapp-border dark:border-whatsapp-dark-border p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
+              Current plan
+            </p>
+            <p className="text-2xl font-bold text-whatsapp-green-dark dark:text-whatsapp-green">
+              {subInfo?.effectivePlan?.displayName || "Free"}
+            </p>
+            {activeSub && (
+              <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
+                Status: {activeSub.status}
+                {activeSub.currentPeriodEnd &&
+                  ` · Renews ${new Date(activeSub.currentPeriodEnd).toLocaleDateString()}`}
+                {activeSub.cancelAtPeriodEnd && " · Cancels at period end"}
+                {activeSub.provider && ` · via ${activeSub.provider}`}
+              </p>
+            )}
+          </div>
+          {subInfo?.isPaying && !activeSub?.cancelAtPeriodEnd && (
+            <Button
+              variant="outline"
+              onClick={cancel}
+              disabled={cancelling}
+            >
+              {cancelling ? "Cancelling..." : "Cancel subscription"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Provider selector */}
+      <div>
+        <p className="text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-2">
+          Payment provider
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {PROVIDERS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setProvider(p.id)}
+              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                provider === p.id
+                  ? "border-whatsapp-green bg-whatsapp-green/10 text-whatsapp-green-dark dark:text-whatsapp-green"
+                  : "border-whatsapp-border dark:border-whatsapp-dark-border text-whatsapp-gray dark:text-whatsapp-dark-secondary-text hover:border-whatsapp-green/50"
+              }`}
+            >
+              {p.label}
+              <span className="block text-xs opacity-70">{p.hint}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Plans grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        {plans.map((plan) => {
+          const isCurrent = plan.key === currentPlanKey;
+          const price = formatPrice(plan.priceMonthlyUsd, plan.priceMonthlyNgn, provider);
+          const features = Array.isArray(plan.features) ? plan.features : [];
+          return (
+            <div
+              key={plan.id}
+              className={`rounded-xl border p-5 flex flex-col ${
+                isCurrent
+                  ? "border-whatsapp-green bg-whatsapp-green/5 dark:bg-whatsapp-green/10"
+                  : "border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-white dark:bg-whatsapp-dark-card"
+              }`}
+            >
+              <h3 className="font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">
+                {plan.displayName}
+              </h3>
+              <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1 min-h-[2rem]">
+                {plan.description}
+              </p>
+              <p className="text-2xl font-bold text-whatsapp-green-dark dark:text-whatsapp-green mt-2">
+                {price}
+              </p>
+              <ul className="mt-4 space-y-1.5 flex-1">
+                {features.map((f) => (
+                  <li key={f} className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text flex gap-1.5">
+                    <span className="text-whatsapp-green">✓</span> {f}
+                  </li>
+                ))}
+              </ul>
+              <Button
+                className="w-full mt-5"
+                variant={isCurrent ? "outline" : "default"}
+                disabled={
+                  isCurrent ||
+                  plan.priceMonthlyUsd === 0 ||
+                  checkingOut !== null
+                }
+                onClick={() => checkout(plan.key)}
+              >
+                {isCurrent
+                  ? "Current plan"
+                  : checkingOut === plan.key
+                    ? "Redirecting..."
+                    : plan.priceMonthlyUsd === 0
+                      ? "Free plan"
+                      : `Choose ${plan.displayName}`}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
+        Payments are processed securely by the selected provider. You can
+        cancel anytime — your plan stays active until the end of the billing
+        period.
+      </p>
+    </div>
+  );
+}
+
+export default function BillingPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Loading billing..." />}>
+      <BillingContent />
+    </Suspense>
+  );
+}

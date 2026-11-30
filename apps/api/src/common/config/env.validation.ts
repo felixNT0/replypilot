@@ -28,6 +28,11 @@ export const envSchema = z.object({
   THROTTLE_LIMIT: z.string().default("100"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   REDIS_URL: z.string().url().optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  PAYSTACK_SECRET_KEY: z.string().optional(),
+  FLUTTERWAVE_SECRET_KEY: z.string().optional(),
+  FLUTTERWAVE_WEBHOOK_HASH: z.string().optional(),
   PUBLIC_API_URL: z.string().url().optional(),
   API_PUBLIC_URL: z.string().url().optional(),
   LOG_LEVEL: z

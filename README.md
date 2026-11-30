@@ -318,6 +318,19 @@ Required env vars are documented in `apps/api/.env.example` and `apps/web/.env.e
 
 See `.env.example` for all required environment variables.
 
+### Billing (optional)
+
+Subscriptions support three payment providers — configure the ones you want
+enabled; unconfigured providers return an error at checkout:
+
+- `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` — Stripe subscriptions
+- `PAYSTACK_SECRET_KEY` — Paystack payment pages (NGN)
+- `FLUTTERWAVE_SECRET_KEY` / `FLUTTERWAVE_WEBHOOK_HASH` — Flutterwave (NGN)
+
+Webhook endpoints: `POST /api/billing/webhooks/{stripe|paystack|flutterwave}`.
+Plans (Free/Starter/Pro/Business) are seeded automatically on API boot and
+contact limits are enforced per plan.
+
 ## Contributing
 
 1. Fork the repository

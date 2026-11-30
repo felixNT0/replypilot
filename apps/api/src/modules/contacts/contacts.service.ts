@@ -1,5 +1,6 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { BillingService } from '../billing/billing.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
@@ -9,10 +10,23 @@ import { verifyBusinessAccess } from "../../common/access/business-access";
 export class ContactsService {
   private readonly logger = new Logger(ContactsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly billing: BillingService,
+  ) {}
 
   async create(businessId: string, userId: string, dto: CreateContactDto) {
     await this.verifyBusinessAccess(businessId, userId);
+
+    const plan = await this.billing.getPlanLimits(businessId);
+    if (plan?.maxContacts != null) {
+      const count = await this.prisma.contact.count({ where: { businessId } });
+      if (count >= plan.maxContacts) {
+        throw new ForbiddenException(
+          `Contact limit reached for the ${plan.displayName} plan (${plan.maxContacts}). Upgrade your plan to add more.`,
+        );
+      }
+    }
 
     const contact = await this.prisma.contact.create({
       data: {

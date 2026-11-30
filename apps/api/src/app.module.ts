@@ -27,6 +27,7 @@ import { TemplatesModule } from "./modules/templates/templates.module";
 import { UsersModule } from "./modules/users/users.module";
 import { WebsocketsModule } from "./modules/websockets/websockets.module";
 import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
+import { BillingModule } from "./modules/billing/billing.module";
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     PrismaModule,
     StorageModule,
     AuditModule,
+    BillingModule,
     MailModule,
     ScheduleModule.forRoot(),
     HealthModule,

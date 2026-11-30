@@ -157,6 +157,7 @@ model Business {
   routingRules        RoutingRule[]
   teamInvites         TeamInvite[]
   dataRequests        DataRequest[]
+  subscription        Subscription?
 
   @@index([name])
 }
@@ -588,4 +589,57 @@ model DataRequest {
 
   @@index([businessId])
   @@index([status])
+}
+
+model SubscriptionPlan {
+  id                     String         @id @default(cuid())
+  key                    String         @unique
+  displayName            String
+  description            String?
+  priceMonthlyUsd        Int            // cents
+  priceMonthlyNgn        Int            // kobo
+  maxContacts            Int?           // null = unlimited
+  maxBroadcastsPerMonth  Int?
+  maxTeamMembers         Int?
+  aiRepliesEnabled       Boolean        @default(true)
+  features               Json?
+  isActive               Boolean        @default(true)
+  sortOrder              Int            @default(0)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                     String    @id @default(cuid())
+  businessId             String    @unique
+  planId                 String
+  provider               String?   // stripe | paystack | flutterwave
+  providerCustomerId     String?
+  providerSubscriptionId String?
+  status                 String    @default("ACTIVE") // ACTIVE | PAST_DUE | CANCELED | TRIALING
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  business Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([providerSubscriptionId])
+  @@index([status])
+}
+
+model PaymentEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String    @unique
+  type        String
+  payload     Json?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([provider, type])
 }

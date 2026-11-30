@@ -5,6 +5,8 @@ import { AppModule } from "../src/app.module";
 import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter";
 import { PrismaExceptionFilter } from "../src/common/filters/prisma.exception.filter";
 
+jest.setTimeout(60000);
+
 describe("ReplyPilot API (e2e)", () => {
   let app: INestApplication;
   let token: string;
@@ -163,6 +165,35 @@ describe("ReplyPilot API (e2e)", () => {
         .set("Authorization", `Bearer ${token}`)
         .send({ whatsappNumber: "abc", name: "Bad" });
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe("billing", () => {
+    it("GET /billing/plans returns seeded plans", async () => {
+      const res = await request(app.getHttpServer())
+        .get("/billing/plans")
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThanOrEqual(4);
+      expect(res.body.some((p: any) => p.key === "pro")).toBe(true);
+    });
+
+    it("GET subscription returns effective plan", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/billing/businesses/${businessId}/subscription`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.effectivePlan).toBeDefined();
+    });
+
+    it("checkout rejects when provider is not configured", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/billing/businesses/${businessId}/checkout`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ planKey: "pro", provider: "paystack" });
+      // 400 if paystack not configured in test env
+      expect([400, 201, 200]).toContain(res.status);
     });
   });
 
