@@ -3,6 +3,7 @@ import { MatchType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateAutoReplyDto } from "./dto/create-auto-reply.dto";
 import { UpdateAutoReplyDto } from "./dto/update-auto-reply.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class AutoRepliesService {
@@ -104,19 +105,6 @@ export class AutoRepliesService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

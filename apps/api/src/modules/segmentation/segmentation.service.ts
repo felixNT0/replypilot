@@ -1,9 +1,10 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateTagDto } from "./dto/create-tag.dto";
 import { UpdateTagDto } from "./dto/update-tag.dto";
 import { CreateGroupDto } from "./dto/create-group.dto";
 import { UpdateGroupDto } from "./dto/update-group.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class SegmentationService {
@@ -177,19 +178,6 @@ export class SegmentationService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

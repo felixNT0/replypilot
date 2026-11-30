@@ -1,10 +1,12 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { MailService } from "../../common/mail/mail.service";
 import { InviteStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
 import { CreateInviteDto } from "./dto/create-invite.dto";
 import { UpdateInviteDto } from "./dto/update-invite.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class TeamService {
@@ -12,6 +14,7 @@ export class TeamService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
   ) {}
@@ -34,6 +37,15 @@ export class TeamService {
     });
 
     this.logger.log(`Team invite created: ${invite.id} for business: ${businessId}`);
+
+    this.audit.log({
+      userId,
+      businessId,
+      action: "team.invite.created",
+      resource: "TeamInvite",
+      resourceId: invite.id,
+      metadata: { email: invite.email, role: invite.role },
+    });
 
     this.sendInviteEmail(businessId, invite.email, invite.role).catch(
       (error) => this.logger.error("Failed to send invite email", error),
@@ -102,6 +114,15 @@ export class TeamService {
       },
     });
 
+    this.audit.log({
+      userId,
+      businessId,
+      action: "team.invite.updated",
+      resource: "TeamInvite",
+      resourceId: inviteId,
+      metadata: { status: invite.status, role: invite.role },
+    });
+
     this.logger.log(`Team invite updated: ${inviteId}`);
     return invite;
   }
@@ -111,6 +132,14 @@ export class TeamService {
 
     await this.prisma.teamInvite.delete({
       where: { id: inviteId },
+    });
+
+    this.audit.log({
+      userId,
+      businessId,
+      action: "team.invite.deleted",
+      resource: "TeamInvite",
+      resourceId: inviteId,
     });
 
     this.logger.log(`Team invite deleted: ${inviteId}`);
@@ -136,20 +165,7 @@ export class TeamService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 
   private async verifyAdminAccess(businessId: string, userId: string) {

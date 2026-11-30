@@ -7,9 +7,11 @@ import {
 } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateBroadcastDto } from "./dto/create-broadcast.dto";
 import { UpdateBroadcastDto } from "./dto/update-broadcast.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 const INACTIVE_THRESHOLD_DAYS = 30;
 
@@ -19,6 +21,7 @@ export class BroadcastsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
     private readonly whatsappService: WhatsAppService,
   ) {}
 
@@ -96,6 +99,13 @@ export class BroadcastsService {
   }
 
   async send(broadcastId: string, businessId: string, userId: string) {
+    this.audit.log({
+      userId,
+      businessId,
+      action: "broadcast.sent",
+      resource: "Broadcast",
+      resourceId: broadcastId,
+    });
     await this.verifyBusinessAccess(businessId, userId);
 
     const broadcast = await this.prisma.broadcast.findFirst({
@@ -385,19 +395,6 @@ export class BroadcastsService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

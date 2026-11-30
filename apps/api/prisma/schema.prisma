@@ -117,6 +117,7 @@ model User {
   lastName             String?
   passwordResetToken   String?   @unique
   passwordResetExpires DateTime?
+  refreshTokenHash     String?
   createdAt            DateTime @default(now())
   updatedAt DateTime @updatedAt
 

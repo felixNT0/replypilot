@@ -17,15 +17,13 @@ import {
     ApiOperation,
     ApiTags,
 } from "@nestjs/swagger";
-import { randomUUID } from "crypto";
-import { diskStorage } from "multer";
-import { extname, join } from "path";
+import { memoryStorage } from "multer";
 import { CurrentUser } from "../../common/decorators/user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { UploadMediaDto } from "./dto/upload-media.dto";
 import { MediaService } from "./media.service";
 
-export const UPLOAD_DIR = join(process.cwd(), "uploads");
+export { UPLOAD_DIR } from "../../common/storage/upload-dir";
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -37,17 +35,6 @@ const ALLOWED_MIME_TYPES = new Set([
   "audio/mpeg",
   "application/pdf",
 ]);
-
-const MIME_TO_TYPE: Record<string, string> = {
-  "image/jpeg": "image",
-  "image/png": "image",
-  "image/gif": "image",
-  "image/webp": "image",
-  "video/mp4": "video",
-  "audio/ogg": "audio",
-  "audio/mpeg": "audio",
-  "application/pdf": "document",
-};
 
 @ApiTags("media")
 @Controller("businesses/:businessId/media")
@@ -61,13 +48,7 @@ export class MediaController {
   @ApiConsumes("multipart/form-data")
   @UseInterceptors(
     FileInterceptor("file", {
-      storage: diskStorage({
-        destination: UPLOAD_DIR,
-        filename: (_req, file, cb) => {
-          const ext = extname(file.originalname).toLowerCase();
-          cb(null, `${Date.now()}-${randomUUID()}${ext}`);
-        },
-      }),
+      storage: memoryStorage(),
       limits: { fileSize: 20 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -92,11 +73,11 @@ export class MediaController {
       throw new BadRequestException("No file uploaded");
     }
 
-    return this.mediaService.upload(businessId, userId, {
+    return this.mediaService.uploadFile(businessId, userId, {
       name: file.originalname,
-      type: MIME_TO_TYPE[file.mimetype] || "document",
+      mimetype: file.mimetype,
       size: file.size,
-      url: `/uploads/${file.filename}`,
+      buffer: file.buffer,
     });
   }
 

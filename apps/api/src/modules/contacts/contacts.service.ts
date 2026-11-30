@@ -1,8 +1,9 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class ContactsService {
@@ -95,19 +96,6 @@ export class ContactsService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You do not have access to this business');
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

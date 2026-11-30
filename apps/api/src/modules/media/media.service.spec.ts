@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { StorageService } from '../../common/storage/storage.service';
 import { MediaService } from './media.service';
 
 describe('MediaService', () => {
@@ -25,6 +26,14 @@ describe('MediaService', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: StorageService,
+          useValue: {
+            resolveUrl: jest.fn((u: string) => Promise.resolve(u)),
+            put: jest.fn(),
+            isRemote: false,
+          },
         },
       ],
     }).compile();

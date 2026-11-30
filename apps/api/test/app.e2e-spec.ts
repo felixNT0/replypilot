@@ -1,0 +1,181 @@
+import { INestApplication, ValidationPipe } from "@nestjs/common";
+import { Test, TestingModule } from "@nestjs/testing";
+import request from "supertest";
+import { AppModule } from "../src/app.module";
+import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter";
+import { PrismaExceptionFilter } from "../src/common/filters/prisma.exception.filter";
+
+describe("ReplyPilot API (e2e)", () => {
+  let app: INestApplication;
+  let token: string;
+  let userId: string;
+  let businessId: string;
+  const suffix = Date.now().toString(36);
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.useGlobalFilters(new PrismaExceptionFilter(), new AllExceptionsFilter());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe("health", () => {
+    it("GET /health returns ok", async () => {
+      const res = await request(app.getHttpServer()).get("/health");
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe("ok");
+    });
+  });
+
+  describe("auth", () => {
+    it("POST /auth/register creates a user and returns a token", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({
+          email: `e2e-${suffix}@test.dev`,
+          password: "password123",
+          firstName: "E2E",
+          lastName: "User",
+        });
+      expect(res.status).toBe(201);
+      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.user.email).toBe(`e2e-${suffix}@test.dev`);
+      token = res.body.accessToken;
+      userId = res.body.user.id;
+    });
+
+    it("POST /auth/register rejects duplicate email", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({
+          email: `e2e-${suffix}@test.dev`,
+          password: "password123",
+        });
+      expect(res.status).toBe(409);
+    });
+
+    it("POST /auth/register validates input", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({ email: "not-an-email", password: "x" });
+      expect(res.status).toBe(400);
+    });
+
+    it("POST /auth/login returns a token", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email: `e2e-${suffix}@test.dev`, password: "password123" });
+      expect(res.status).toBe(200);
+      expect(res.body.accessToken).toBeDefined();
+    });
+
+    it("POST /auth/login rejects wrong password", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/auth/login")
+        .send({ email: `e2e-${suffix}@test.dev`, password: "wrongpass" });
+      expect(res.status).toBe(401);
+    });
+
+    it("rejects unauthenticated requests to protected routes", async () => {
+      const res = await request(app.getHttpServer()).get("/businesses");
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe("businesses + tenant isolation", () => {
+    it("POST /businesses creates a business for the user", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/businesses")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name: `E2E Biz ${suffix}` });
+      expect(res.status).toBe(201);
+      businessId = res.body.id;
+      expect(businessId).toBeDefined();
+    });
+
+    it("GET /businesses lists the user's businesses", async () => {
+      const res = await request(app.getHttpServer())
+        .get("/businesses")
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.some((b: any) => b.id === businessId)).toBe(true);
+    });
+
+    it("GET /businesses/:id/team/members works for a member", async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/team/members`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+    });
+
+    it("a second user cannot access the first user's business", async () => {
+      const reg = await request(app.getHttpServer())
+        .post("/auth/register")
+        .send({
+          email: `e2e-other-${suffix}@test.dev`,
+          password: "password123",
+        });
+      const otherToken = reg.body.accessToken;
+
+      const res = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/team/members`)
+        .set("Authorization", `Bearer ${otherToken}`);
+      expect([403, 404]).toContain(res.status);
+    });
+  });
+
+  describe("contacts CRUD", () => {
+    it("creates and lists a contact", async () => {
+      const create = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/contacts`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ whatsappNumber: "+15550001111", name: "E2E Contact" });
+      expect(create.status).toBe(201);
+      expect(create.body.id).toBeDefined();
+
+      const list = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/contacts`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(list.status).toBe(200);
+      expect(
+        list.body.some((c: any) => c.whatsappNumber === "15550001111"),
+      ).toBe(true);
+    });
+
+    it("rejects invalid phone number", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/contacts`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ whatsappNumber: "abc", name: "Bad" });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe("webhook verification", () => {
+    it("GET /webhooks/whatsapp rejects bad verify token", async () => {
+      const res = await request(app.getHttpServer())
+        .get("/webhooks/whatsapp")
+        .query({
+          "hub.mode": "subscribe",
+          "hub.verify_token": "wrong",
+          "hub.challenge": "x",
+        });
+      expect(res.status).toBe(403);
+    });
+  });
+});

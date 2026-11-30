@@ -6,10 +6,12 @@ import {
     NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { StorageService } from "../../common/storage/storage.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { SendMediaMessageDto } from "./dto/send-media-message.dto";
 import { SendMessageDto } from "./dto/send-message.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class MessagesService {
@@ -18,6 +20,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsappService: WhatsAppService,
+    private readonly storage: StorageService,
   ) {}
 
   async create(businessId: string, userId: string, dto: CreateMessageDto) {
@@ -204,7 +207,7 @@ export class MessagesService {
       );
     }
 
-    const mediaUrl = this.resolveMediaUrl(dto.mediaUrl);
+    const mediaUrl = await this.resolveMediaUrl(dto.mediaUrl);
     const caption = dto.caption || `[${dto.type}]`;
 
     const message = await this.prisma.message.create({
@@ -256,7 +259,13 @@ export class MessagesService {
     }
   }
 
-  private resolveMediaUrl(url: string): string {
+  private async resolveMediaUrl(url: string): Promise<string> {
+    if (url.startsWith("s3:")) {
+      return this.storage.resolveUrl(url, 24 * 3600);
+    }
+    if (url.startsWith("/uploads/")) {
+      return this.storage.resolveUrl(url);
+    }
     if (url.startsWith("http://") || url.startsWith("https://")) {
       const parsed = new URL(url);
       const host = parsed.hostname;
@@ -319,19 +328,6 @@ export class MessagesService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException("You do not have access to this business");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

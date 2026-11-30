@@ -1,10 +1,11 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BusinessKnowledge, Message } from './ai-provider.interface';
 import { AnalyzeSentimentDto } from './dto/analyze-sentiment.dto';
 import { GenerateResponseDto } from './dto/generate-response.dto';
 import { TranslateDto } from './dto/translate.dto';
 import { GeminiProvider } from './gemini.provider';
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class AiService {
@@ -287,19 +288,6 @@ export class AiService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You do not have access to this business');
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

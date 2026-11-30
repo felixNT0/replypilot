@@ -64,3 +64,7 @@ jobs:
       - run: pnpm test
         env:
           DATABASE_URL: postgresql://replypilot:replypilot_password@localhost:5432/replypilot_test?schema=public
+      - run: pnpm --filter @replypilot/api test:e2e
+        env:
+          E2E_DATABASE_URL: postgresql://replypilot:replypilot_password@localhost:5432/replypilot_test?schema=public
+          DATABASE_URL: postgresql://replypilot:replypilot_password@localhost:5432/replypilot_test?schema=public

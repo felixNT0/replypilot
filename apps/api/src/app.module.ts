@@ -5,6 +5,8 @@ import { LoggerModule } from "./common/logger/logger.module";
 import { MailModule } from "./common/mail/mail.module";
 import { RawBodyMiddleware } from "./common/middleware/raw-body.middleware";
 import { PrismaModule } from "./common/prisma/prisma.module";
+import { StorageModule } from "./common/storage/storage.module";
+import { AuditModule } from "./common/audit/audit.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { AnalyticsModule } from "./modules/analytics/analytics.module";
 import { AuthModule } from "./modules/auth/auth.module";
@@ -31,6 +33,8 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     ConfigModule,
     LoggerModule,
     PrismaModule,
+    StorageModule,
+    AuditModule,
     MailModule,
     ScheduleModule.forRoot(),
     HealthModule,

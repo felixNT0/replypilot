@@ -1,16 +1,28 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { DataRequestStatus, DataRequestType } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
 import { CreateDataRequestDto } from "./dto/create-data-request.dto";
 import { UpdateDataRequestDto } from "./dto/update-data-request.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class DataRequestsService {
   private readonly logger = new Logger(DataRequestsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(businessId: string, userId: string, dto: CreateDataRequestDto) {
+    this.audit.log({
+      userId,
+      businessId,
+      action: "data_request.created",
+      resource: "DataRequest",
+      metadata: { type: dto.type },
+    });
     await this.verifyBusinessAccess(businessId, userId);
 
     const request = await this.prisma.dataRequest.create({
@@ -115,19 +127,6 @@ export class DataRequestsService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

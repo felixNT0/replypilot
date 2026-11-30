@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditService } from "../../common/audit/audit.service";
 import { DataRequestsService } from './data-requests.service';
 
 describe('DataRequestsService', () => {
@@ -25,6 +26,10 @@ describe('DataRequestsService', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn() },
         },
       ],
     }).compile();

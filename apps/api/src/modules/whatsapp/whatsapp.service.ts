@@ -1,7 +1,6 @@
 import { HttpService } from "@nestjs/axios";
 import {
     BadRequestException,
-    ForbiddenException,
     Injectable,
     Logger,
     NotFoundException
@@ -10,6 +9,7 @@ import { ConfigService } from "@nestjs/config";
 import { firstValueFrom } from "rxjs";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { ConnectWhatsAppDto } from "./dto/connect-whatsapp.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 export interface WhatsAppCredentials {
   phoneNumberId: string;
@@ -365,19 +365,6 @@ export class WhatsAppService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException("You do not have access to this business");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

@@ -4,6 +4,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateRoutingRuleDto } from "./dto/create-routing-rule.dto";
 import { EvaluateRoutingDto } from "./dto/evaluate-routing.dto";
 import { UpdateRoutingRuleDto } from "./dto/update-routing-rule.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class RoutingService {
@@ -245,19 +246,6 @@ export class RoutingService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

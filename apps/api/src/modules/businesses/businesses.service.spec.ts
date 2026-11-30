@@ -1,6 +1,7 @@
-import { ForbiddenException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
 import { BusinessesService } from "./businesses.service";
 
 describe("BusinessesService", () => {
@@ -26,6 +27,10 @@ describe("BusinessesService", () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn() },
         },
       ],
     }).compile();
@@ -140,14 +145,14 @@ describe("BusinessesService", () => {
       });
     });
 
-    it("should throw ForbiddenException when user does not have access", async () => {
+    it("should throw NotFoundException when user does not have access", async () => {
       const businessId = "business-123";
       const userId = "user-123";
 
       mockPrisma.businessMember.findUnique.mockResolvedValue(null);
 
       await expect(service.findById(businessId, userId)).rejects.toThrow(
-        ForbiddenException,
+        NotFoundException,
       );
     });
   });

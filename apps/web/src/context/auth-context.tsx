@@ -40,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     const response = await api.post('/auth/login', { email, password });
     localStorage.setItem('token', response.accessToken);
+    localStorage.setItem('refreshToken', response.refreshToken);
     localStorage.setItem('user', JSON.stringify(response.user));
     setToken(response.accessToken);
     setUser(response.user);
@@ -48,13 +49,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (email: string, password: string, firstName?: string, lastName?: string) => {
     const response = await api.post('/auth/register', { email, password, firstName, lastName });
     localStorage.setItem('token', response.accessToken);
+    localStorage.setItem('refreshToken', response.refreshToken);
     localStorage.setItem('user', JSON.stringify(response.user));
     setToken(response.accessToken);
     setUser(response.user);
   };
 
   const logout = () => {
+    const rt = localStorage.getItem('refreshToken');
+    if (rt) {
+      api.post('/auth/logout').catch(() => {});
+    }
     localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
     setToken(null);
     setUser(null);

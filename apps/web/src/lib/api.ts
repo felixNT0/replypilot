@@ -6,9 +6,32 @@ export function resolveFileUrl(url: string): string {
   return `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
+let refreshPromise: Promise<boolean> | null = null;
+
+async function tryRefreshToken(): Promise<boolean> {
+  const refreshToken = localStorage.getItem("refreshToken");
+  if (!refreshToken) return false;
+
+  try {
+    const res = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    localStorage.setItem("token", data.accessToken);
+    localStorage.setItem("refreshToken", data.refreshToken);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function apiRequest(
   endpoint: string,
   options: RequestInit = {},
+  _retried = false,
 ): Promise<Response> {
   const token = localStorage.getItem("token");
 
@@ -31,14 +54,23 @@ export async function apiRequest(
   });
 
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== "undefined") {
+    // On 401, attempt a silent token refresh once before giving up
+    if (response.status === 401 && !_retried && typeof window !== "undefined") {
+      refreshPromise = refreshPromise || tryRefreshToken();
+      const refreshed = await refreshPromise;
+      refreshPromise = null;
+      if (refreshed) {
+        return apiRequest(endpoint, options, true);
+      }
       localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
       localStorage.removeItem("user");
       if (!window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";
       }
       throw new Error("Session expired. Please log in again.");
     }
+
     const error = await response
       .json()
       .catch(() => ({ message: "Request failed" }));

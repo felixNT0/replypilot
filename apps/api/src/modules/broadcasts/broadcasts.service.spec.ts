@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { BroadcastsService } from './broadcasts.service';
@@ -55,6 +56,10 @@ describe('BroadcastsService', () => {
         {
           provide: WhatsAppService,
           useValue: mockWhatsAppService,
+        },
+        {
+          provide: AuditService,
+          useValue: { log: jest.fn() },
         },
       ],
     }).compile();

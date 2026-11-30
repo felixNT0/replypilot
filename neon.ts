@@ -1,6 +1,10 @@
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
+  // Object storage buckets (branch with the database)
+  buckets: {
+    "replypilot-uploads": { access: "private" },
+  },
   // Declare your Neon services here
   preview: {
     realtime: true,

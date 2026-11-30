@@ -47,10 +47,8 @@ export class AuthService {
 
     this.logger.log(`User registered: ${user.id}`);
 
-    return {
-      accessToken: this.generateToken(user.id, user.email),
-      user,
-    };
+    const tokens = await this.issueTokens({ id: user.id, email: user.email });
+    return { ...tokens, user };
   }
 
   async login(dto: LoginDto) {
@@ -70,8 +68,9 @@ export class AuthService {
 
     this.logger.log(`User logged in: ${user.id}`);
 
+    const tokens = await this.issueTokens({ id: user.id, email: user.email });
     return {
-      accessToken: this.generateToken(user.id, user.email),
+      ...tokens,
       user: {
         id: user.id,
         email: user.email,
@@ -194,5 +193,72 @@ export class AuthService {
     const payload = { sub: userId, email };
     const expiresIn = this.configService.get<string>('JWT_EXPIRES_IN') || '7d';
     return this.jwtService.sign(payload, { expiresIn });
+  }
+
+  private generateRefreshToken(userId: string, email: string): string {
+    const payload = { sub: userId, email, type: 'refresh' };
+    const expiresIn =
+      this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '30d';
+    return this.jwtService.sign(payload, { expiresIn });
+  }
+
+  private hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private async issueTokens(user: { id: string; email: string }) {
+    const accessToken = this.generateToken(user.id, user.email);
+    const refreshToken = this.generateRefreshToken(user.id, user.email);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { refreshTokenHash: this.hashToken(refreshToken) },
+    });
+    return { accessToken, refreshToken };
+  }
+
+  async refresh(dto: { refreshToken: string }) {
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(dto.refreshToken);
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (payload.type !== 'refresh') {
+      throw new UnauthorizedException('Invalid token type');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+    });
+
+    if (
+      !user ||
+      !user.refreshTokenHash ||
+      user.refreshTokenHash !== this.hashToken(dto.refreshToken)
+    ) {
+      throw new UnauthorizedException('Refresh token revoked or invalid');
+    }
+
+    const tokens = await this.issueTokens({ id: user.id, email: user.email });
+    this.logger.log(`Token refreshed for user: ${user.id}`);
+    return {
+      ...tokens,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      },
+    };
+  }
+
+  async logout(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { refreshTokenHash: null },
+    });
+    this.logger.log(`User logged out: ${userId}`);
+    return { message: 'Logged out successfully' };
   }
 }

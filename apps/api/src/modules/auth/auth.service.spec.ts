@@ -189,7 +189,7 @@ describe("AuthService password reset", () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrisma },
-        { provide: JwtService, useValue: { sign: jest.fn() } },
+        { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue("7d") },
@@ -251,5 +251,98 @@ describe("AuthService password reset", () => {
         }),
       }),
     );
+  });
+});
+
+describe("AuthService refresh tokens", () => {
+  let service: AuthService;
+  let jwtVerify: jest.Mock;
+
+  const mockPrisma = {
+    user: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+  };
+  const mockMailService = { sendMail: jest.fn().mockResolvedValue({}) };
+  const mockJwt = { sign: jest.fn().mockReturnValue("signed"), verify: jest.fn() };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: JwtService, useValue: mockJwt },
+        { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue("7d") } },
+        { provide: MailService, useValue: mockMailService },
+      ],
+    }).compile();
+    service = module.get<AuthService>(AuthService);
+    jwtVerify = mockJwt.verify;
+    jest.clearAllMocks();
+    mockJwt.sign.mockReturnValue("signed");
+  });
+
+  it("refresh rejects an invalid JWT", async () => {
+    jwtVerify.mockImplementation(() => { throw new Error("bad"); });
+    await expect(service.refresh({ refreshToken: "x" })).rejects.toThrow(
+      "Invalid refresh token",
+    );
+  });
+
+  it("refresh rejects non-refresh token types", async () => {
+    jwtVerify.mockReturnValue({ sub: "u1", email: "a@b.c", type: "access" });
+    await expect(service.refresh({ refreshToken: "x" })).rejects.toThrow(
+      "Invalid token type",
+    );
+  });
+
+  it("refresh rejects revoked tokens", async () => {
+    jwtVerify.mockReturnValue({ sub: "u1", email: "a@b.c", type: "refresh" });
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1",
+      email: "a@b.c",
+      refreshTokenHash: "different-hash",
+    });
+    await expect(service.refresh({ refreshToken: "x" })).rejects.toThrow(
+      "Refresh token revoked or invalid",
+    );
+  });
+
+  it("refresh rotates tokens for a valid session", async () => {
+    const crypto = await import("crypto");
+    const rawToken = "raw-refresh";
+    const hash = crypto.createHash("sha256").update(rawToken).digest("hex");
+    jwtVerify.mockReturnValue({ sub: "u1", email: "a@b.c", type: "refresh" });
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      refreshTokenHash: hash,
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+
+    const result = await service.refresh({ refreshToken: rawToken });
+    expect(result.accessToken).toBe("signed");
+    expect(result.refreshToken).toBe("signed");
+    expect(result.user.id).toBe("u1");
+    // hash of the NEW refresh token stored (rotate)
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ refreshTokenHash: expect.any(String) }),
+      }),
+    );
+  });
+
+  it("logout clears the refresh token hash", async () => {
+    mockPrisma.user.update.mockResolvedValue({});
+    await service.logout("u1");
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { refreshTokenHash: null },
+    });
   });
 });

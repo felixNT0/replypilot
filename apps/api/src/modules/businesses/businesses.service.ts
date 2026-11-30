@@ -1,13 +1,18 @@
-import { Injectable, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditService } from "../../common/audit/audit.service";
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class BusinessesService {
   private readonly logger = new Logger(BusinessesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async create(userId: string, dto: CreateBusinessDto) {
     const business = await this.prisma.business.create({
@@ -50,6 +55,14 @@ export class BusinessesService {
   }
 
   async update(businessId: string, userId: string, dto: UpdateBusinessDto) {
+    this.audit.log({
+      userId,
+      businessId,
+      action: "business.updated",
+      resource: "Business",
+      resourceId: businessId,
+      metadata: { fields: Object.keys(dto) },
+    });
     await this.verifyBusinessAccess(businessId, userId);
 
     const business = await this.prisma.business.update({
@@ -74,19 +87,6 @@ export class BusinessesService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You do not have access to this business');
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

@@ -11,6 +11,7 @@ import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateInteractiveDto } from "./dto/create-interactive.dto";
 import { SendInteractiveDto } from "./dto/send-interactive.dto";
 import { UpdateInteractiveDto } from "./dto/update-interactive.dto";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class InteractiveService {
@@ -233,19 +234,6 @@ export class InteractiveService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new NotFoundException("Business not found or access denied");
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }

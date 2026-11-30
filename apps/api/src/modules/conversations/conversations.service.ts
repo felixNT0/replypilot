@@ -4,6 +4,7 @@ import { CreateConversationDto } from './dto/create-conversation.dto';
 import { CreateNoteDto } from './dto/create-note.dto';
 import { TakeoverDto } from './dto/takeover.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
+import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class ConversationsService {
@@ -265,19 +266,6 @@ export class ConversationsService {
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
-    const membership = await this.prisma.businessMember.findUnique({
-      where: {
-        userId_businessId: {
-          userId,
-          businessId,
-        },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You do not have access to this business');
-    }
-
-    return membership;
+    return verifyBusinessAccess(this.prisma, businessId, userId);
   }
 }
