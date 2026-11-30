@@ -5,7 +5,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { Skeleton } from "@/components/ui/page-loader";
 
 export default function DashboardPage() {
   const { user, logout, loading } = useAuth();
@@ -20,7 +20,21 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <PageLoader label="Loading..." />
+      <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+          <Skeleton className="h-8 w-56" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-24 rounded-xl" />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-28 rounded-xl" />
+            ))}
+          </div>
+        </div>
+      </div>
     );
   }
 

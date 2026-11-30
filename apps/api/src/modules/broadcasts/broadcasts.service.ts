@@ -126,6 +126,25 @@ export class BroadcastsService {
 
   @Cron("* * * * *")
   async processScheduledBroadcasts() {
+    // Postgres advisory lock ensures only one instance runs the scheduler
+    // when the API is scaled horizontally.
+    const lockKey = 727272; // arbitrary stable key for broadcast scheduler
+    const [{ acquired }] = await this.prisma.$queryRaw<
+      [{ acquired: boolean }]
+    >`SELECT pg_try_advisory_lock(${lockKey}) AS acquired`;
+
+    if (!acquired) {
+      return;
+    }
+
+    try {
+      await this.runScheduledBroadcasts();
+    } finally {
+      await this.prisma.$queryRaw`SELECT pg_advisory_unlock(${lockKey})`;
+    }
+  }
+
+  private async runScheduledBroadcasts() {
     const due = await this.prisma.broadcast.findMany({
       where: {
         status: "SCHEDULED",

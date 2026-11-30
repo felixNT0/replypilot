@@ -2,19 +2,27 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as crypto from "crypto";
 import {
-  CheckoutParams,
-  CheckoutResult,
-  PaymentProvider,
-  WebhookEvent,
+    CheckoutParams,
+    CheckoutResult,
+    PaymentProvider,
+    WebhookEvent,
 } from "./payment-provider.interface";
 
 const PAYSTACK_BASE = "https://api.paystack.co";
+
+interface PaystackCustomer {
+  customer_code: string;
+  email: string;
+  metadata?: Record<string, string>;
+}
 
 @Injectable()
 export class PaystackProvider implements PaymentProvider {
   readonly name = "paystack" as const;
   private readonly logger = new Logger(PaystackProvider.name);
   private secretKey?: string;
+  /** planKey -> paystack plan_code cache */
+  private readonly planCodes = new Map<string, string>();
 
   constructor(private readonly config: ConfigService) {
     this.secretKey = this.config.get<string>("PAYSTACK_SECRET_KEY");
@@ -24,46 +32,110 @@ export class PaystackProvider implements PaymentProvider {
     return !!this.secretKey;
   }
 
-  async createCheckout(params: CheckoutParams): Promise<CheckoutResult> {
-    if (!this.secretKey) throw new Error("Paystack is not configured");
-
-    // Paystack subscriptions are initialized via the transaction/initialize
-    // endpoint with a plan code, or via payment page link. We use the
-    // payment-page style initialize call which returns an authorization_url.
-    const res = await fetch(`${PAYSTACK_BASE}/transaction/initialize`, {
-      method: "POST",
+  private async api<T>(path: string, init?: RequestInit): Promise<T> {
+    const res = await fetch(`${PAYSTACK_BASE}${path}`, {
+      ...init,
       headers: {
         Authorization: `Bearer ${this.secretKey}`,
         "Content-Type": "application/json",
+        ...(init?.headers || {}),
       },
+    });
+    const data = (await res.json()) as { status: boolean; message: string } & T;
+    if (!data.status) {
+      throw new Error(`Paystack API error: ${data.message}`);
+    }
+    return data;
+  }
+
+  private async findOrCreateCustomer(
+    email: string,
+    metadata: Record<string, string>,
+  ): Promise<PaystackCustomer> {
+    // Reuse an existing customer with this email if present
+    const list = await this.api<{ data: PaystackCustomer[] }>(
+      `/customer?email=${encodeURIComponent(email)}&perPage=1`,
+    );
+    if (list.data?.length) {
+      return list.data[0];
+    }
+    const created = await this.api<{ data: PaystackCustomer }>(
+      "/customer",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          first_name: metadata.businessName || "ReplyPilot",
+          metadata,
+        }),
+      },
+    );
+    return created.data;
+  }
+
+  private async ensurePlan(
+    planKey: string,
+    planName: string,
+    amountKobo: number,
+  ): Promise<string> {
+    const cached = this.planCodes.get(planKey);
+    if (cached) return cached;
+
+    const created = await this.api<{ data: { plan_code: string } }>(
+      "/plan",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: `ReplyPilot ${planName} (monthly)`,
+          interval: "monthly",
+          amount: amountKobo,
+        }),
+      },
+    );
+    this.planCodes.set(planKey, created.data.plan_code);
+    return created.data.plan_code;
+  }
+
+  async createCheckout(params: CheckoutParams): Promise<CheckoutResult> {
+    if (!this.secretKey) throw new Error("Paystack is not configured");
+
+    const customer = await this.findOrCreateCustomer(
+      params.customerEmail || "customer@example.com",
+      {
+        ...params.metadata,
+        planKey: params.planKey,
+      },
+    );
+
+    const planCode = await this.ensurePlan(
+      params.planKey,
+      params.planName,
+      params.amount,
+    );
+
+    const sub = await this.api<{
+      data: {
+        subscription_code: string;
+        authorization_url?: string;
+        email_token?: string;
+      };
+    }>("/subscription", {
+      method: "POST",
       body: JSON.stringify({
-        email: params.customerEmail || "customer@example.com",
-        amount: params.amount, // kobo
-        currency: params.currency.toUpperCase(),
-        callback_url: params.successUrl,
-        metadata: {
-          ...params.metadata,
-          custom_fields: [
-            { display_name: "Plan", variable_name: "plan", value: params.planKey },
-          ],
-        },
+        customer: customer.customer_code,
+        plan: planCode,
       }),
     });
 
-    const data = (await res.json()) as {
-      status: boolean;
-      message: string;
-      data?: { authorization_url: string; reference: string };
-    };
-
-    if (!data.status || !data.data) {
-      this.logger.error(`Paystack initialize failed: ${data.message}`);
-      throw new Error(`Paystack checkout failed: ${data.message}`);
-    }
+    // Paystack returns an authorization_url for the first charge when the
+    // customer has no active authorization yet.
+    const checkoutUrl =
+      sub.data.authorization_url ||
+      `https://checkout.paystack.com/${sub.data.subscription_code}`;
 
     return {
-      checkoutUrl: data.data.authorization_url,
-      providerRef: data.data.reference,
+      checkoutUrl,
+      providerRef: sub.data.subscription_code,
     };
   }
 
@@ -93,43 +165,57 @@ export class PaystackProvider implements PaymentProvider {
       data: {
         id?: number;
         reference?: string;
-        customer?: { customer_code?: string; email?: string };
-        metadata?: Record<string, string>;
-        plan?: string;
         subscription_code?: string;
+        customer?: {
+          customer_code?: string;
+          email?: string;
+          metadata?: Record<string, string>;
+        };
+        plan?: { plan_code?: string; name?: string } | string;
+        metadata?: Record<string, string>;
       };
     };
 
-    const eventId = `${payload.data?.id ?? payload.data?.reference ?? "unknown"}-${Date.now()}`;
-    // Paystack doesn't send a unique event id in all payloads; use reference+event
-    const stableId = `${payload.event}:${payload.data?.reference ?? payload.data?.id}`;
+    const meta =
+      payload.data?.customer?.metadata || payload.data?.metadata || {};
+    const stableId = `${payload.event}:${
+      payload.data?.subscription_code ||
+      payload.data?.reference ||
+      payload.data?.id ||
+      "unknown"
+    }`;
 
     const result: WebhookEvent = {
-      eventId: stableId || eventId,
+      eventId: stableId,
       type: payload.event,
     };
 
-    if (
-      payload.event === "charge.success" ||
-      payload.event === "subscription.create" ||
-      payload.event === "subscription.disable" ||
-      payload.event === "invoice.payment_failed"
-    ) {
+    const lifecycleEvents = new Set([
+      "subscription.create",
+      "subscription.disable",
+      "subscription.not_renew",
+      "invoice.create",
+      "invoice.update",
+      "invoice.payment_failed",
+      "charge.success",
+    ]);
+
+    if (lifecycleEvents.has(payload.event)) {
       const status =
         payload.event === "subscription.disable" ||
-        payload.event === "invoice.payment_failed"
-          ? payload.event === "invoice.payment_failed"
+        payload.event === "subscription.not_renew"
+          ? "CANCELED"
+          : payload.event === "invoice.payment_failed"
             ? "PAST_DUE"
-            : "CANCELED"
-          : "ACTIVE";
+            : "ACTIVE";
 
       result.subscriptionEvent = {
         providerCustomerId: payload.data?.customer?.customer_code,
         providerSubscriptionId:
           payload.data?.subscription_code || payload.data?.reference,
-        planKey: payload.data?.metadata?.planKey || payload.data?.plan,
+        planKey: meta.planKey,
         status,
-        metadata: payload.data?.metadata,
+        metadata: meta,
       };
     }
 

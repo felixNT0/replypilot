@@ -9,7 +9,7 @@ import { useSocket } from "@/context/socket-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { Skeleton } from "@/components/ui/page-loader";
 
 interface Message {
   id: string;
@@ -287,7 +287,31 @@ export default function InboxPage() {
 
   if (loading) {
     return (
-      <PageLoader label="Loading..." />
+      <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg p-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100vh-140px)]">
+              <div className="border-r border-whatsapp-border dark:border-whatsapp-dark-border p-4 space-y-3">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3 w-2/3" />
+                      <Skeleton className="h-2.5 w-1/2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="col-span-2 hidden lg:block p-6 space-y-4">
+                <Skeleton className="h-4 w-1/3" />
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className={`h-12 ${i % 2 ? "w-2/3 ml-auto" : "w-1/2"}`} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
