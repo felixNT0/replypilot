@@ -5,6 +5,32 @@ export interface AiProvider {
     currentMessage: string,
     options?: AiOptions,
   ): Promise<string>;
+
+  analyzeSentiment(message: string): Promise<{
+    sentiment: "positive" | "neutral" | "negative";
+    confidence: number;
+  }>;
+
+  translateText(
+    text: string,
+    sourceLanguage: string,
+    targetLanguage: string,
+  ): Promise<string>;
+
+  generateInsights(context: string): Promise<
+    Array<{
+      type: "recommendation" | "trend" | "alert" | "opportunity";
+      title: string;
+      description: string;
+      impact: "high" | "medium" | "low";
+      category: string;
+    }>
+  >;
+}
+
+export interface SentimentResult {
+  sentiment: "positive" | "neutral" | "negative";
+  confidence: number;
 }
 
 export interface BusinessKnowledge {

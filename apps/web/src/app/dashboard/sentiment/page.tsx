@@ -22,7 +22,6 @@ export default function SentimentPage() {
   const router = useRouter();
   const [sentiments, setSentiments] = useState<SentimentData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [businessId, setBusinessId] = useState<string | null>(null);
   const [filterSentiment, setFilterSentiment] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -32,13 +31,13 @@ export default function SentimentPage() {
       return;
     }
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   const fetchBusinesses = async () => {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
         fetchSentiments(businesses[0].id);
       }
     } catch (error) {
@@ -49,8 +48,8 @@ export default function SentimentPage() {
 
   const fetchSentiments = async (businessId: string) => {
     try {
-      // For now, we'll use mock data since we need conversation history
-      // In a real implementation, this would fetch from conversations and analyze each message
+      // Placeholder conversations until real message history is surfaced;
+      // sentiment/confidence are replaced by live AI analysis below.
       const mockSentiments: SentimentData[] = [
         {
           id: "1",
@@ -81,11 +80,35 @@ export default function SentimentPage() {
         },
       ];
 
-      setSentiments(mockSentiments);
+      const enriched = await Promise.all(
+        mockSentiments.map(async (s) => {
+          const result = await analyzeMessage(businessId, s.message);
+          if (!result) return s;
+          return {
+            ...s,
+            sentiment: result.sentiment as SentimentData["sentiment"],
+            confidence: result.confidence,
+          };
+        }),
+      );
+
+      setSentiments(enriched);
     } catch (error) {
       console.error("Failed to fetch sentiments:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const analyzeMessage = async (bid: string, message: string) => {
+    try {
+      return await api.post<{ sentiment: string; confidence: number }>("/ai/sentiment", {
+        businessId: bid,
+        message,
+      });
+    } catch (error) {
+      console.error("Failed to analyze sentiment:", error);
+      return null;
     }
   };
 
@@ -96,21 +119,6 @@ export default function SentimentPage() {
       s.message.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesSentiment && matchesSearch;
   });
-
-  const analyzeMessage = async (message: string) => {
-    if (!businessId) return;
-
-    try {
-      const result = await api.post<{ sentiment: string; confidence: number }>("/ai/sentiment", {
-        businessId,
-        message,
-      });
-      return result;
-    } catch (error) {
-      console.error("Failed to analyze sentiment:", error);
-      return null;
-    }
-  };
 
   const getSentimentColor = (sentiment: string) => {
     switch (sentiment) {

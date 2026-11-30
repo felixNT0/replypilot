@@ -44,6 +44,7 @@ export default function TeamPage() {
       return;
     }
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   const fetchBusinesses = async () => {

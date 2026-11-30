@@ -28,7 +28,6 @@ export default function AITestPage() {
   const [inputMessage, setInputMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [businessId, setBusinessId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -44,7 +43,6 @@ export default function AITestPage() {
       setBusinesses(data);
       if (data.length > 0) {
         setSelectedBusiness(data[0].id);
-        setBusinessId(data[0].id);
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);

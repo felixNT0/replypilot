@@ -2,12 +2,16 @@ import { Injectable, Logger } from "@nestjs/common";
 import * as crypto from "crypto";
 import { Request, Response } from "express";
 import { PrismaService } from "../../../common/prisma/prisma.service";
+import { RoutingService } from "../../routing/routing.service";
 
 @Injectable()
 export class WebhooksService {
   private readonly logger = new Logger(WebhooksService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly routingService: RoutingService,
+  ) {}
 
   verifyWebhook(req: Request, res: Response) {
     const mode = req.query["hub.mode"];
@@ -182,6 +186,19 @@ export class WebhooksService {
             updatedAt: timestamp,
           },
         });
+
+        // Apply smart routing rules for text messages
+        if (content && message.type === "text") {
+          try {
+            await this.routingService.applyToConversation(
+              conversation.id,
+              businessId,
+              content,
+            );
+          } catch (routingError) {
+            this.logger.error("Routing evaluation failed", routingError);
+          }
+        }
 
         this.logger.log(
           `Message processed: ${messageId} for conversation: ${conversation.id}`,

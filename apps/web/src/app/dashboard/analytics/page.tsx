@@ -22,7 +22,6 @@ export default function AnalyticsPage() {
   const router = useRouter();
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [businessId, setBusinessId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -30,14 +29,14 @@ export default function AnalyticsPage() {
       return;
     }
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   const fetchBusinesses = async () => {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
-        fetchAnalytics(businesses[0].id);
+        fetchAnalytics();
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
@@ -45,7 +44,7 @@ export default function AnalyticsPage() {
     }
   };
 
-  const fetchAnalytics = async (bid: string) => {
+  const fetchAnalytics = async () => {
     try {
       // Simulate analytics data - in real implementation, this would come from API
       const mockData: AnalyticsData = {
@@ -86,7 +85,7 @@ export default function AnalyticsPage() {
 
   const exportData = () => {
     if (!analytics) return;
-    
+
     const csvContent = `
 Total Messages,${analytics.totalMessages}
 Total Conversations,${analytics.totalConversations}
@@ -97,7 +96,7 @@ Positive Sentiment,${analytics.sentimentBreakdown.positive}%
 Neutral Sentiment,${analytics.sentimentBreakdown.neutral}%
 Negative Sentiment,${analytics.sentimentBreakdown.negative}%
     `;
-    
+
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

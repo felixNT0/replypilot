@@ -22,7 +22,6 @@ export default function InsightsPage() {
   const router = useRouter();
   const [insights, setInsights] = useState<Insight[]>([]);
   const [loading, setLoading] = useState(true);
-  const [businessId, setBusinessId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>("all");
 
   useEffect(() => {
@@ -31,13 +30,13 @@ export default function InsightsPage() {
       return;
     }
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   const fetchBusinesses = async () => {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
         fetchInsights(businesses[0].id);
       }
     } catch (error) {

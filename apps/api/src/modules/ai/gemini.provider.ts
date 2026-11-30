@@ -2,10 +2,11 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
-  AiOptions,
-  AiProvider,
-  BusinessKnowledge,
-  Message,
+    AiOptions,
+    AiProvider,
+    BusinessKnowledge,
+    Message,
+    SentimentResult,
 } from "./ai-provider.interface";
 
 @Injectable()
@@ -50,6 +51,120 @@ export class GeminiProvider implements AiProvider {
     } catch (error) {
       this.logger.error("Failed to generate AI response", error);
       throw new Error("AI generation failed");
+    }
+  }
+
+  async analyzeSentiment(message: string): Promise<SentimentResult> {
+    try {
+      const model = this.client.getGenerativeModel({
+        model: this.modelName,
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
+      });
+
+      const prompt = `Analyze the sentiment of this customer message. Respond with JSON only: {"sentiment": "positive"|"neutral"|"negative", "confidence": <number 0-1>}.
+
+Message: ${message}`;
+
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
+      const parsed = JSON.parse(text);
+
+      const sentiment = ["positive", "neutral", "negative"].includes(
+        parsed.sentiment,
+      )
+        ? parsed.sentiment
+        : "neutral";
+      const confidence = Math.min(
+        1,
+        Math.max(0, Number(parsed.confidence) || 0.5),
+      );
+
+      return { sentiment, confidence };
+    } catch (error) {
+      this.logger.error("Failed to analyze sentiment", error);
+      return { sentiment: "neutral", confidence: 0.5 };
+    }
+  }
+
+  async translateText(
+    text: string,
+    sourceLanguage: string,
+    targetLanguage: string,
+  ): Promise<string> {
+    try {
+      const model = this.client.getGenerativeModel({ model: this.modelName });
+
+      const prompt = `Translate the following text from ${sourceLanguage} to ${targetLanguage}. Return only the translated text, no explanations or quotes.
+
+Text: ${text}`;
+
+      const result = await model.generateContent(prompt);
+      return result.response.text().trim();
+    } catch (error) {
+      this.logger.error("Failed to translate text", error);
+      throw new Error("Translation failed");
+    }
+  }
+
+  async generateInsights(context: string): Promise<
+    Array<{
+      type: "recommendation" | "trend" | "alert" | "opportunity";
+      title: string;
+      description: string;
+      impact: "high" | "medium" | "low";
+      category: string;
+    }>
+  > {
+    try {
+      const model = this.client.getGenerativeModel({
+        model: this.modelName,
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.4,
+        },
+      });
+
+      const prompt = `You are an analytics assistant for a WhatsApp customer support platform. Based on the business metrics below, generate 3-6 actionable insights. Respond with JSON only: an array of objects with fields: type ("recommendation"|"trend"|"alert"|"opportunity"), title (short), description (1-2 sentences), impact ("high"|"medium"|"low"), category ("customer_service"|"sales"|"operations"|"ai_performance").
+
+Business metrics:
+${context}`;
+
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
+      const parsed = JSON.parse(text);
+
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+
+      return parsed
+        .filter(
+          (i) =>
+            i &&
+            typeof i.title === "string" &&
+            typeof i.description === "string",
+        )
+        .slice(0, 6)
+        .map((i) => ({
+          type: ["recommendation", "trend", "alert", "opportunity"].includes(
+            i.type,
+          )
+            ? i.type
+            : "recommendation",
+          title: i.title,
+          description: i.description,
+          impact: ["high", "medium", "low"].includes(i.impact)
+            ? i.impact
+            : "medium",
+          category:
+            typeof i.category === "string" ? i.category : "operations",
+        }));
+    } catch (error) {
+      this.logger.error("Failed to generate insights", error);
+      return [];
     }
   }
 

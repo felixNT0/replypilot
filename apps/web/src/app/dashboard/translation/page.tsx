@@ -58,14 +58,9 @@ export default function TranslationPage() {
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
+    } finally {
       setLoading(false);
     }
-  };
-
-  const fetchTranslations = async () => {
-    // For now, we'll keep translations in local state
-    // In a real implementation, this would fetch from a database
-    setLoading(false);
   };
 
   const handleTranslate = async () => {

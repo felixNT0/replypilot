@@ -96,17 +96,12 @@ export class AiService {
   async analyzeSentiment(businessId: string, userId: string, dto: AnalyzeSentimentDto) {
     await this.verifyBusinessAccess(businessId, userId);
 
-    // In a real implementation, this would use Gemini API for sentiment analysis
-    // For now, we'll return a mock response
-    const sentiments = ['positive', 'neutral', 'negative'];
-    const sentiment = sentiments[Math.floor(Math.random() * sentiments.length)];
-    const confidence = Math.random() * 0.4 + 0.6; // 0.6 to 1.0
+    const result = await this.geminiProvider.analyzeSentiment(dto.message);
 
     this.logger.log(`Sentiment analyzed for business: ${businessId}`);
 
     return {
-      sentiment,
-      confidence,
+      ...result,
       message: dto.message,
     };
   }
@@ -114,9 +109,11 @@ export class AiService {
   async translate(businessId: string, userId: string, dto: TranslateDto) {
     await this.verifyBusinessAccess(businessId, userId);
 
-    // In a real implementation, this would use Gemini API for translation
-    // For now, we'll return a mock response
-    const translatedText = `[Translated from ${dto.sourceLanguage} to ${dto.targetLanguage}]: ${dto.text}`;
+    const translatedText = await this.geminiProvider.translateText(
+      dto.text,
+      dto.sourceLanguage,
+      dto.targetLanguage,
+    );
 
     this.logger.log(`Text translated for business: ${businessId}`);
 
@@ -131,41 +128,59 @@ export class AiService {
   async generateInsights(businessId: string, userId: string) {
     await this.verifyBusinessAccess(businessId, userId);
 
-    // In a real implementation, this would analyze conversation data and generate insights
-    // For now, we'll return mock insights
-    const mockInsights = [
-      {
-        id: '1',
-        type: 'recommendation',
-        title: 'Increase AI Response Rate',
-        description: 'Your AI is handling 68% of conversations. Consider expanding AI capabilities.',
-        impact: 'high',
-        category: 'ai_performance',
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: '2',
-        type: 'trend',
-        title: 'Peak Conversation Times',
-        description: 'Conversations spike between 2-4 PM on weekdays.',
-        impact: 'medium',
-        category: 'operations',
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: '3',
-        type: 'alert',
-        title: 'Negative Sentiment Spike',
-        description: 'Negative sentiment increased by 15% this week.',
-        impact: 'high',
-        category: 'customer_service',
-        createdAt: new Date().toISOString(),
-      },
-    ];
+    const context = await this.buildInsightsContext(businessId);
+    const insights = await this.geminiProvider.generateInsights(context);
 
     this.logger.log(`Insights generated for business: ${businessId}`);
 
-    return { insights: mockInsights };
+    return {
+      insights: insights.map((insight, index) => ({
+        id: `${Date.now()}-${index}`,
+        ...insight,
+        createdAt: new Date().toISOString(),
+      })),
+    };
+  }
+
+  private async buildInsightsContext(businessId: string): Promise<string> {
+    const [conversationCount, messageCount, contactCount, recentConversations] =
+      await Promise.all([
+        this.prisma.conversation.count({ where: { businessId } }),
+        this.prisma.message.count({
+          where: { conversation: { businessId } },
+        }),
+        this.prisma.contact.count({ where: { businessId } }),
+        this.prisma.conversation.findMany({
+          where: { businessId },
+          orderBy: { updatedAt: "desc" },
+          take: 20,
+          select: {
+            status: true,
+            mode: true,
+            assignedToId: true,
+            updatedAt: true,
+          },
+        }),
+      ]);
+
+    const openCount = recentConversations.filter(
+      (c) => c.status === "OPEN",
+    ).length;
+    const aiModeCount = recentConversations.filter(
+      (c) => c.mode === "AI",
+    ).length;
+    const assignedCount = recentConversations.filter(
+      (c) => c.assignedToId,
+    ).length;
+
+    return [
+      `Total conversations: ${conversationCount}`,
+      `Total messages: ${messageCount}`,
+      `Total contacts: ${contactCount}`,
+      `Open conversations (recent 20): ${openCount}`,
+      `AI-mode conversations (recent 20): ${aiModeCount}`,
+      `Assigned conversations (recent 20): ${assignedCount}`,
+    ].join("\n");
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {

@@ -31,7 +31,7 @@ interface Conversation {
 }
 
 export default function InboxPage() {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const { socket } = useSocket();
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -48,6 +48,7 @@ export default function InboxPage() {
     }
 
     fetchBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, router]);
 
   // Join business room when businessId is set

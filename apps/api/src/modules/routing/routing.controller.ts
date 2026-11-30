@@ -1,23 +1,24 @@
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  UseGuards,
+    Body,
+    Controller,
+    Delete,
+    Get,
+    Param,
+    Post,
+    Put,
+    UseGuards,
 } from "@nestjs/common";
 import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
+    ApiBearerAuth,
+    ApiOperation,
+    ApiTags,
 } from "@nestjs/swagger";
 import { CurrentUser } from "../../common/decorators/user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { RoutingService } from "./routing.service";
 import { CreateRoutingRuleDto } from "./dto/create-routing-rule.dto";
+import { EvaluateRoutingDto } from "./dto/evaluate-routing.dto";
 import { UpdateRoutingRuleDto } from "./dto/update-routing-rule.dto";
+import { RoutingService } from "./routing.service";
 
 @ApiTags("routing")
 @Controller("businesses/:businessId/routing")
@@ -74,5 +75,15 @@ export class RoutingController {
     @CurrentUser("id") userId: string,
   ) {
     return this.routingService.delete(ruleId, businessId, userId);
+  }
+
+  @Post("evaluate")
+  @ApiOperation({ summary: "Evaluate routing rules against a message" })
+  async evaluate(
+    @Param("businessId") businessId: string,
+    @CurrentUser("id") userId: string,
+    @Body() dto: EvaluateRoutingDto,
+  ) {
+    return this.routingService.evaluate(businessId, userId, dto);
   }
 }
