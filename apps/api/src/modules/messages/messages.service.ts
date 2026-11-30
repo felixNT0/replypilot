@@ -63,7 +63,8 @@ export class MessagesService {
       throw new NotFoundException("Conversation not found");
     }
 
-    return this.prisma.message.findMany({
+    // Fetch the latest 500 messages (desc) then return oldest-first
+    const latest = await this.prisma.message.findMany({
       where: { conversationId },
       include: {
         sentBy: {
@@ -75,8 +76,11 @@ export class MessagesService {
           },
         },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
+      take: 500,
     });
+
+    return latest.reverse();
   }
 
   async sendMessage(

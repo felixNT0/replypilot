@@ -1,6 +1,7 @@
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { Test, TestingModule } from "@nestjs/testing";
+import { MailService } from "../../common/mail/mail.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuthService } from "./auth.service";
 
@@ -15,7 +16,9 @@ describe("AuthService", () => {
   const mockPrisma = {
     user: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
     },
   };
 
@@ -26,6 +29,10 @@ describe("AuthService", () => {
 
   const mockConfigService = {
     get: jest.fn(),
+  };
+
+  const mockMailService = {
+    sendMail: jest.fn().mockResolvedValue({}),
   };
 
   beforeEach(async () => {
@@ -43,6 +50,10 @@ describe("AuthService", () => {
         {
           provide: ConfigService,
           useValue: mockConfigService,
+        },
+        {
+          provide: MailService,
+          useValue: mockMailService,
         },
       ],
     }).compile();
@@ -157,5 +168,88 @@ describe("AuthService", () => {
         "User not found",
       );
     });
+  });
+});
+
+describe("AuthService password reset", () => {
+  let service: AuthService;
+
+  const mockPrisma = {
+    user: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+  };
+
+  const mockMailService = { sendMail: jest.fn().mockResolvedValue({}) };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: JwtService, useValue: { sign: jest.fn() } },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue("7d") },
+        },
+        { provide: MailService, useValue: mockMailService },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+    jest.clearAllMocks();
+  });
+
+  it("forgotPassword returns success for unknown email without leaking", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    const result = await service.forgotPassword({ email: "nobody@test.com" });
+    expect(result.message).toContain("reset link");
+    expect(mockMailService.sendMail).not.toHaveBeenCalled();
+  });
+
+  it("forgotPassword stores hashed token and sends email", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+    });
+    mockPrisma.user.update.mockResolvedValue({});
+    const result = await service.forgotPassword({ email: "a@b.com" });
+    expect(result.message).toContain("reset link");
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordResetToken: expect.any(String),
+          passwordResetExpires: expect.any(Date),
+        }),
+      }),
+    );
+    expect(mockMailService.sendMail).toHaveBeenCalled();
+  });
+
+  it("resetPassword rejects invalid token", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+    await expect(
+      service.resetPassword({ token: "bad", password: "newpassword1" }),
+    ).rejects.toThrow("Invalid or expired reset token");
+  });
+
+  it("resetPassword updates password and clears token", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ id: "u1" });
+    mockPrisma.user.update.mockResolvedValue({});
+    const result = await service.resetPassword({
+      token: "tok",
+      password: "newpassword1",
+    });
+    expect(result.message).toContain("reset successfully");
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          passwordResetToken: null,
+          passwordResetExpires: null,
+        }),
+      }),
+    );
   });
 });

@@ -27,6 +27,7 @@ export const envSchema = z.object({
   THROTTLE_TTL: z.string().default("60000"),
   THROTTLE_LIMIT: z.string().default("100"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  REDIS_URL: z.string().url().optional(),
   PUBLIC_API_URL: z.string().url().optional(),
   API_PUBLIC_URL: z.string().url().optional(),
   LOG_LEVEL: z

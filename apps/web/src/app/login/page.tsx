@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -226,6 +227,17 @@ export default function LoginPage() {
               {loading ? "Processing..." : isRegister ? "Register" : "Sign in"}
             </Button>
           </div>
+
+          {!isRegister && (
+            <div className="text-center">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-whatsapp-green-dark hover:text-whatsapp-green dark:text-whatsapp-green font-medium transition-colors"
+              >
+                Forgot your password?
+              </Link>
+            </div>
+          )}
 
           <div className="text-center">
             <button

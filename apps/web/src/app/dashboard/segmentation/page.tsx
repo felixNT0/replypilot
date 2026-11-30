@@ -8,6 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageLoader } from "@/components/ui/page-loader";
 
 interface ContactTag {
   id: string;
@@ -163,9 +164,7 @@ export default function SegmentationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-whatsapp-background dark:bg-whatsapp-dark-bg">
-        Loading...
-      </div>
+      <PageLoader label="Loading..." />
     );
   }
 
@@ -175,20 +174,11 @@ export default function SegmentationPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center space-x-4">
-              <button
-                onClick={() => router.push("/dashboard")}
-                className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-text hover:text-whatsapp-green dark:hover:text-whatsapp-green transition-colors"
-              >
-                ← Back to Dashboard
-              </button>
               <h1 className="text-xl font-bold text-whatsapp-green-dark dark:text-whatsapp-green">
                 Contact Segmentation
               </h1>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-                {user?.email}
-              </span>
             </div>
           </div>
         </div>

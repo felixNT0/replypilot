@@ -5,6 +5,7 @@ import { useAuth } from "@/context/auth-context";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { PageLoader } from "@/components/ui/page-loader";
 
 export default function DashboardPage() {
   const { user, logout, loading } = useAuth();
@@ -19,9 +20,7 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        Loading...
-      </div>
+      <PageLoader label="Loading..." />
     );
   }
 
@@ -40,9 +39,6 @@ export default function DashboardPage() {
               </h1>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-                {user.email}
-              </span>
               <button
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

@@ -54,6 +54,7 @@ export class ConversationsService {
         },
       },
       orderBy: { updatedAt: 'desc' },
+      take: 200,
     });
   }
 

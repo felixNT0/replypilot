@@ -38,6 +38,8 @@ export class ContactsService {
           take: 1,
         },
       },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
     });
   }
 
@@ -87,6 +89,8 @@ export class ContactsService {
           { whatsappNumber: { contains: query } },
         ],
       },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
     });
   }
 

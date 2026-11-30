@@ -9,6 +9,7 @@ import { useSocket } from "@/context/socket-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { PageLoader } from "@/components/ui/page-loader";
 
 interface Message {
   id: string;
@@ -286,9 +287,7 @@ export default function InboxPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        Loading...
-      </div>
+      <PageLoader label="Loading..." />
     );
   }
 
@@ -298,20 +297,11 @@ export default function InboxPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center space-x-4">
-              <button
-                onClick={() => router.push("/dashboard")}
-                className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-text hover:text-whatsapp-green dark:hover:text-whatsapp-green transition-colors"
-              >
-                ← Back to Dashboard
-              </button>
               <h1 className="text-xl font-bold text-whatsapp-green-dark dark:text-whatsapp-green">
                 Inbox
               </h1>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
-                {user?.email}
-              </span>
             </div>
           </div>
         </div>
@@ -319,9 +309,9 @@ export default function InboxPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg shadow-sm border border-whatsapp-border dark:border-whatsapp-dark-border overflow-hidden">
-          <div className="grid grid-cols-3 h-[calc(100vh-200px)]">
+          <div className="grid grid-cols-1 lg:grid-cols-3 h-[calc(100vh-200px)]">
             {/* Conversation List */}
-            <div className="col-span-1 border-r border-whatsapp-border dark:border-whatsapp-dark-border overflow-y-auto">
+            <div className={`col-span-1 border-r border-whatsapp-border dark:border-whatsapp-dark-border overflow-y-auto ${selectedConversation ? "hidden lg:block" : ""}`}>
               <div className="p-4 border-b border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-light-gray dark:bg-whatsapp-dark-secondary">
                 <Input
                   placeholder="Search conversations..."
@@ -368,7 +358,7 @@ export default function InboxPage() {
             </div>
 
             {/* Conversation Detail */}
-            <div className="col-span-2 flex flex-col bg-whatsapp-chat-bg dark:bg-whatsapp-dark-bg relative">
+            <div className={`col-span-1 lg:col-span-2 flex-col bg-whatsapp-chat-bg dark:bg-whatsapp-dark-bg relative ${selectedConversation ? "flex" : "hidden lg:flex"}`}>
               {selectedConversation ? (
                 <>
                   <div className="p-4 border-b border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-white dark:bg-whatsapp-dark-card flex items-center justify-between">
@@ -382,7 +372,15 @@ export default function InboxPage() {
                         {selectedConversation.status}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 items-center">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedConversation(null)}
+                        className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover"
+                        aria-label="Back to conversations"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                      </button>
                       <Button
                         onClick={() => setShowNotes(!showNotes)}
                         size="sm"

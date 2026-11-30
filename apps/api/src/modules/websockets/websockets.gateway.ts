@@ -5,6 +5,7 @@ import {
   MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -20,8 +21,27 @@ import { PrismaService } from "../../common/prisma/prisma.service";
   maxHttpBufferSize: 1e6, // 1MB max message size
 })
 export class WebsocketsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
+  async afterInit(server: Server) {
+    const redisUrl = process.env.REDIS_URL;
+    if (!redisUrl) {
+      return;
+    }
+
+    try {
+      const { createAdapter } = await import("@socket.io/redis-adapter");
+      const { createClient } = await import("redis");
+      const pubClient = createClient({ url: redisUrl });
+      const subClient = pubClient.duplicate();
+      await Promise.all([pubClient.connect(), subClient.connect()]);
+      server.adapter(createAdapter(pubClient, subClient));
+      this.logger.log("Socket.IO Redis adapter enabled for multi-instance scaling");
+    } catch (error) {
+      this.logger.error("Failed to enable Redis adapter, using in-memory", error);
+    }
+  }
+
   @WebSocketServer()
   server: Server;
 
