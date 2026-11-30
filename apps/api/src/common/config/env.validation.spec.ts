@@ -17,6 +17,8 @@ describe("Environment Validation", () => {
       WHATSAPP_API_VERSION: "v20.0",
       GEMINI_API_KEY: "key",
       GEMINI_MODEL: "gemini-1.5-flash",
+      SMTP_PORT: "587",
+      SMTP_SECURE: "false",
       THROTTLE_TTL: "60",
       THROTTLE_LIMIT: "10",
       CORS_ORIGIN: "http://localhost:3000",

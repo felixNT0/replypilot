@@ -1,13 +1,24 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+    BadRequestException,
+    Injectable,
+    Logger,
+    NotFoundException
+} from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateBroadcastDto } from "./dto/create-broadcast.dto";
 import { UpdateBroadcastDto } from "./dto/update-broadcast.dto";
+
+const INACTIVE_THRESHOLD_DAYS = 30;
 
 @Injectable()
 export class BroadcastsService {
   private readonly logger = new Logger(BroadcastsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly whatsappService: WhatsAppService,
+  ) {}
 
   async create(businessId: string, userId: string, dto: CreateBroadcastDto) {
     await this.verifyBusinessAccess(businessId, userId);
@@ -90,34 +101,227 @@ export class BroadcastsService {
       throw new NotFoundException("Broadcast not found");
     }
 
-    // Update status to SENDING
-    await this.prisma.broadcast.update({
-      where: { id: broadcastId },
-      data: { status: "SENDING" },
+    if (broadcast.status === "SENDING" || broadcast.status === "SENT") {
+      throw new BadRequestException(
+        `Broadcast cannot be sent in status: ${broadcast.status}`,
+      );
+    }
+
+    const account = await this.prisma.whatsAppAccount.findFirst({
+      where: { businessId, isActive: true },
     });
 
-    // In a real implementation, this would send messages via WhatsApp API
-    // For now, we'll simulate the sending process
-    setTimeout(async () => {
-      const totalRecipients = 100; // Mock value
-      const deliveredCount = Math.floor(totalRecipients * 0.95);
-      const failedCount = totalRecipients - deliveredCount;
+    if (!account) {
+      throw new BadRequestException(
+        "No active WhatsApp account configured for this business",
+      );
+    }
 
-      await this.prisma.broadcast.update({
-        where: { id: broadcastId },
-        data: {
-          status: "SENT",
-          sentAt: new Date(),
-          totalRecipients,
-          deliveredCount,
-          failedCount,
-        },
-      });
+    const contacts = await this.resolveAudience(businessId, broadcast.audience);
 
-      this.logger.log(`Broadcast sent: ${broadcastId}`);
-    }, 2000);
+    if (contacts.length === 0) {
+      throw new BadRequestException("No recipients found for this audience");
+    }
 
-    return { message: "Broadcast sending started" };
+    await this.prisma.broadcast.update({
+      where: { id: broadcastId },
+      data: {
+        status: "SENDING",
+        totalRecipients: contacts.length,
+        deliveredCount: 0,
+        failedCount: 0,
+      },
+    });
+
+    this.deliverBroadcast(broadcast.id, businessId, contacts, {
+      phoneNumberId: account.phoneNumberId,
+      accessToken: account.accessToken,
+      apiVersion: account.apiVersion,
+    }).catch((error) => {
+      this.logger.error(`Broadcast ${broadcastId} delivery failed`, error);
+      this.prisma.broadcast
+        .update({
+          where: { id: broadcastId },
+          data: { status: "FAILED" },
+        })
+        .catch(() => undefined);
+    });
+
+    return {
+      message: "Broadcast sending started",
+      totalRecipients: contacts.length,
+    };
+  }
+
+  private async resolveAudience(businessId: string, audience: string) {
+    const base = { businessId };
+
+    switch (audience) {
+      case "vip":
+        return this.prisma.contact.findMany({
+          where: {
+            ...base,
+            tagAssignments: {
+              some: {
+                tag: { name: { equals: "vip", mode: "insensitive" } },
+              },
+            },
+          },
+          select: { id: true, whatsappNumber: true },
+        });
+      case "subscribers":
+        return this.prisma.contact.findMany({
+          where: {
+            ...base,
+            tagAssignments: {
+              some: {
+                tag: {
+                  name: { in: ["subscriber", "newsletter", "subscribers"] },
+                },
+              },
+            },
+          },
+          select: { id: true, whatsappNumber: true },
+        });
+      case "inactive": {
+        const threshold = new Date(
+          Date.now() - INACTIVE_THRESHOLD_DAYS * 24 * 60 * 60 * 1000,
+        );
+        return this.prisma.contact.findMany({
+          where: {
+            ...base,
+            conversations: {
+              none: { updatedAt: { gte: threshold } },
+            },
+          },
+          select: { id: true, whatsappNumber: true },
+        });
+      }
+      case "all":
+      default:
+        return this.prisma.contact.findMany({
+          where: base,
+          select: { id: true, whatsappNumber: true },
+        });
+    }
+  }
+
+  private async deliverBroadcast(
+    broadcastId: string,
+    businessId: string,
+    contacts: Array<{ id: string; whatsappNumber: string }>,
+    credentials: {
+      phoneNumberId: string;
+      accessToken: string;
+      apiVersion: string;
+    },
+  ) {
+    const broadcast = await this.prisma.broadcast.findUniqueOrThrow({
+      where: { id: broadcastId },
+    });
+
+    let delivered = 0;
+    let failed = 0;
+
+    for (const contact of contacts) {
+      try {
+        const conversation = await this.getOrCreateConversation(
+          businessId,
+          contact.id,
+        );
+
+        const response = await this.whatsappService.sendTextMessage(
+          contact.whatsappNumber,
+          broadcast.message,
+          credentials,
+        );
+
+        await this.prisma.message.create({
+          data: {
+            conversationId: conversation.id,
+            direction: "OUTGOING",
+            senderType: "AI",
+            content: broadcast.message,
+            status: "SENT",
+            providerMessageId: response.messages?.[0]?.id,
+            sentAt: new Date(),
+          },
+        });
+
+        await this.prisma.conversation.update({
+          where: { id: conversation.id },
+          data: { updatedAt: new Date() },
+        });
+
+        delivered++;
+      } catch (error) {
+        failed++;
+        this.logger.warn(
+          `Broadcast ${broadcastId} failed for contact ${contact.id}: ${error}`,
+        );
+
+        try {
+          const conversation = await this.getOrCreateConversation(
+            businessId,
+            contact.id,
+          );
+          await this.prisma.message.create({
+            data: {
+              conversationId: conversation.id,
+              direction: "OUTGOING",
+              senderType: "AI",
+              content: broadcast.message,
+              status: "FAILED",
+              failedAt: new Date(),
+              failureReason:
+                error instanceof Error ? error.message : "Unknown error",
+            },
+          });
+        } catch {
+          // Ignore secondary failure recording errors
+        }
+      }
+
+      // Throttle to stay within WhatsApp rate limits (~80 msg/s, be conservative)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    await this.prisma.broadcast.update({
+      where: { id: broadcastId },
+      data: {
+        status: "SENT",
+        sentAt: new Date(),
+        deliveredCount: delivered,
+        failedCount: failed,
+      },
+    });
+
+    this.logger.log(
+      `Broadcast ${broadcastId} completed: ${delivered} delivered, ${failed} failed`,
+    );
+  }
+
+  private async getOrCreateConversation(
+    businessId: string,
+    contactId: string,
+  ) {
+    const existing = await this.prisma.conversation.findFirst({
+      where: { businessId, contactId },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (existing && existing.status !== "RESOLVED") {
+      return existing;
+    }
+
+    return this.prisma.conversation.create({
+      data: {
+        businessId,
+        contactId,
+        mode: "AI",
+        status: "OPEN",
+      },
+    });
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {

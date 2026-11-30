@@ -1,4 +1,6 @@
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { MailService } from '../../common/mail/mail.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TeamService } from './team.service';
 
@@ -22,6 +24,19 @@ describe('TeamService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    business: {
+      findUnique: jest.fn(),
+    },
+  };
+
+  const mockMailService = {
+    sendMail: jest.fn().mockResolvedValue(true),
+  };
+
+  const mockConfigService = {
+    get: jest.fn((key: string) =>
+      key === 'FRONTEND_URL' ? 'http://localhost:3000' : undefined,
+    ),
   };
 
   beforeEach(async () => {
@@ -31,6 +46,14 @@ describe('TeamService', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: MailService,
+          useValue: mockMailService,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();

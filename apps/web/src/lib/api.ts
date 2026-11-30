@@ -1,4 +1,10 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002";
+
+export function resolveFileUrl(url: string): string {
+  if (!url) return url;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${API_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+}
 
 export async function apiRequest(
   endpoint: string,
@@ -7,7 +13,9 @@ export async function apiRequest(
   const token = localStorage.getItem("token");
 
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options.body instanceof FormData
+      ? {}
+      : { "Content-Type": "application/json" }),
     ...((options.headers as Record<string, string>) || {}),
   };
 
@@ -56,6 +64,14 @@ export const api = {
 
   async delete<T = any>(endpoint: string): Promise<T> {
     const response = await apiRequest(endpoint, { method: "DELETE" });
+    return response.json();
+  },
+
+  async upload<T = any>(endpoint: string, formData: FormData): Promise<T> {
+    const response = await apiRequest(endpoint, {
+      method: "POST",
+      body: formData,
+    });
     return response.json();
   },
 };

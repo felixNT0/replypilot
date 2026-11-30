@@ -1,11 +1,15 @@
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 import "./common/interfaces/express-request.interface";
+import { UPLOAD_DIR } from "./modules/media/media.controller";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.useStaticAssets(UPLOAD_DIR, { prefix: "/uploads/" });
 
   // Security headers
   app.use((req, res, next) => {

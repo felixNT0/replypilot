@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
-import { api } from "@/lib/api";
+import { api, resolveFileUrl } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -13,7 +13,7 @@ interface MediaItem {
   type: "image" | "document" | "audio" | "video";
   size: number;
   url: string;
-  uploadedAt: string;
+  createdAt: string;
   usedInMessages: number;
 }
 
@@ -74,16 +74,13 @@ export default function MediaPage() {
     setUploadProgress(0);
 
     try {
-      // In a real implementation, this would upload to a file storage service
-      // For now, we'll create a mock URL
-      const mockUrl = `https://example.com/media/${Date.now()}-${selectedFile.name}`;
+      const formData = new FormData();
+      formData.append("file", selectedFile);
 
-      const mediaItem = await api.post<MediaItem>(`/businesses/${businessId}/media`, {
-        name: selectedFile.name,
-        type: getFileType(selectedFile.type),
-        size: selectedFile.size,
-        url: mockUrl,
-      });
+      const mediaItem = await api.upload<MediaItem>(
+        `/businesses/${businessId}/media/upload`,
+        formData,
+      );
 
       setMediaItems([mediaItem, ...mediaItems]);
       setSelectedFile(null);
@@ -94,13 +91,6 @@ export default function MediaPage() {
       setIsUploading(false);
       setUploadProgress(0);
     }
-  };
-
-  const getFileType = (mimeType: string): MediaItem["type"] => {
-    if (mimeType.startsWith("image/")) return "image";
-    if (mimeType.startsWith("video/")) return "video";
-    if (mimeType.startsWith("audio/")) return "audio";
-    return "document";
   };
 
   const formatFileSize = (bytes: number) => {
@@ -235,10 +225,15 @@ export default function MediaPage() {
                   <span>{item.usedInMessages} uses</span>
                 </div>
                 <div className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
-                  {new Date(item.uploadedAt).toLocaleDateString()}
+                  {new Date(item.createdAt).toLocaleDateString()}
                 </div>
                 <div className="flex gap-2 mt-3">
-                  <Button variant="outline" size="sm" className="flex-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => window.open(resolveFileUrl(item.url), "_blank")}
+                  >
                     Preview
                   </Button>
                   <Button

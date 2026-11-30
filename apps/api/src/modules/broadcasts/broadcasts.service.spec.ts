@@ -1,7 +1,12 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { BroadcastsService } from './broadcasts.service';
+
+jest.mock('../whatsapp/whatsapp.service', () => ({
+  WhatsAppService: class {},
+}));
 
 describe('BroadcastsService', () => {
   let service: BroadcastsService;
@@ -12,12 +17,31 @@ describe('BroadcastsService', () => {
       create: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
     businessMember: {
       findUnique: jest.fn(),
     },
+    whatsAppAccount: {
+      findFirst: jest.fn(),
+    },
+    contact: {
+      findMany: jest.fn(),
+    },
+    conversation: {
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    message: {
+      create: jest.fn(),
+    },
+  };
+
+  const mockWhatsAppService = {
+    sendTextMessage: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -27,6 +51,10 @@ describe('BroadcastsService', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: WhatsAppService,
+          useValue: mockWhatsAppService,
         },
       ],
     }).compile();
@@ -105,21 +133,93 @@ describe('BroadcastsService', () => {
   });
 
   describe('send', () => {
-    it('should send a broadcast', async () => {
-      const broadcastId = 'broadcast-123';
-      const businessId = 'business-123';
-      const userId = 'user-123';
+    const businessId = 'business-123';
+    const userId = 'user-123';
+    const broadcastId = 'broadcast-123';
+    const mockMembership = { id: 'member-123', role: 'OWNER' };
 
-      const mockMembership = { id: 'member-123', role: 'OWNER' };
-      const mockBroadcast = { id: broadcastId, status: 'DRAFT' };
+    it('should throw BadRequestException when no WhatsApp account is configured', async () => {
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.broadcast.findFirst.mockResolvedValue({
+        id: broadcastId,
+        status: 'DRAFT',
+        audience: 'all',
+      });
+      mockPrisma.whatsAppAccount.findFirst.mockResolvedValue(null);
+
+      await expect(service.send(broadcastId, businessId, userId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException when broadcast is already sent', async () => {
+      mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
+      mockPrisma.broadcast.findFirst.mockResolvedValue({
+        id: broadcastId,
+        status: 'SENT',
+        audience: 'all',
+      });
+
+      await expect(service.send(broadcastId, businessId, userId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should start delivery and resolve audience contacts', async () => {
+      const mockBroadcast = {
+        id: broadcastId,
+        businessId,
+        status: 'DRAFT',
+        audience: 'all',
+        message: 'Hello!',
+      };
+      const mockAccount = {
+        phoneNumberId: 'pn-1',
+        accessToken: 'token',
+        apiVersion: 'v20.0',
+      };
+      const mockContacts = [
+        { id: 'c1', whatsappNumber: '123' },
+        { id: 'c2', whatsappNumber: '456' },
+      ];
 
       mockPrisma.businessMember.findUnique.mockResolvedValue(mockMembership);
       mockPrisma.broadcast.findFirst.mockResolvedValue(mockBroadcast);
-      mockPrisma.broadcast.update.mockResolvedValue({ ...mockBroadcast, status: 'SENDING' });
+      mockPrisma.whatsAppAccount.findFirst.mockResolvedValue(mockAccount);
+      mockPrisma.contact.findMany.mockResolvedValue(mockContacts);
+      mockPrisma.broadcast.update.mockResolvedValue({});
+      mockPrisma.broadcast.findUniqueOrThrow.mockResolvedValue(mockBroadcast);
+      mockPrisma.conversation.findFirst.mockResolvedValue({
+        id: 'conv-1',
+        status: 'OPEN',
+      });
+      mockPrisma.message.create.mockResolvedValue({});
+      mockPrisma.conversation.update.mockResolvedValue({});
+      mockWhatsAppService.sendTextMessage.mockResolvedValue({
+        messages: [{ id: 'wamid.1' }],
+      });
 
       const result = await service.send(broadcastId, businessId, userId);
 
-      expect(result).toBeDefined();
+      expect(result.totalRecipients).toBe(2);
+      expect(mockPrisma.broadcast.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'SENDING' }),
+        }),
+      );
+
+      // Delivery runs asynchronously with per-recipient throttling
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(mockWhatsAppService.sendTextMessage).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.broadcast.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'SENT',
+            deliveredCount: 2,
+            failedCount: 0,
+          }),
+        }),
+      );
     });
   });
 

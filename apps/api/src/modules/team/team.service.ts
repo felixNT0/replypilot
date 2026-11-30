@@ -1,4 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { MailService } from "../../common/mail/mail.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CreateInviteDto } from "./dto/create-invite.dto";
 import { UpdateInviteDto } from "./dto/update-invite.dto";
@@ -7,7 +9,11 @@ import { UpdateInviteDto } from "./dto/update-invite.dto";
 export class TeamService {
   private readonly logger = new Logger(TeamService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+    private readonly configService: ConfigService,
+  ) {}
 
   async createInvite(businessId: string, userId: string, dto: CreateInviteDto) {
     await this.verifyBusinessAccess(businessId, userId);
@@ -23,7 +29,48 @@ export class TeamService {
     });
 
     this.logger.log(`Team invite created: ${invite.id} for business: ${businessId}`);
+
+    this.sendInviteEmail(businessId, invite.email, invite.role).catch(
+      (error) => this.logger.error("Failed to send invite email", error),
+    );
+
     return invite;
+  }
+
+  private async sendInviteEmail(
+    businessId: string,
+    email: string,
+    role: string,
+  ) {
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { name: true },
+    });
+
+    const appUrl =
+      this.configService.get<string>("FRONTEND_URL") ||
+      "http://localhost:3000";
+    const roleLabel = role.charAt(0) + role.slice(1).toLowerCase();
+
+    await this.mailService.sendMail({
+      to: email,
+      subject: `You've been invited to ${business?.name || "a business"} on ReplyPilot`,
+      text: [
+        `You have been invited to join ${business?.name || "a business"} on ReplyPilot as a ${roleLabel}.`,
+        ``,
+        `Log in or create an account to accept the invite: ${appUrl}/login`,
+        ``,
+        `If you were not expecting this invite, you can ignore this email.`,
+      ].join("\n"),
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
+          <h2 style="color: #075E54;">You're invited to ReplyPilot</h2>
+          <p>You have been invited to join <strong>${business?.name || "a business"}</strong> as a <strong>${roleLabel}</strong>.</p>
+          <p><a href="${appUrl}/login" style="display: inline-block; background: #25D366; color: #fff; padding: 10px 20px; border-radius: 6px; text-decoration: none;">Accept Invite</a></p>
+          <p style="color: #666; font-size: 12px;">If you weren't expecting this, you can ignore this email.</p>
+        </div>
+      `,
+    });
   }
 
   async getInvites(businessId: string, userId: string) {

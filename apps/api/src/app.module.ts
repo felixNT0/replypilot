@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { ConfigModule } from "./common/config/config.module";
 import { LoggerModule } from "./common/logger/logger.module";
+import { MailModule } from "./common/mail/mail.module";
 import { RawBodyMiddleware } from "./common/middleware/raw-body.middleware";
 import { PrismaModule } from "./common/prisma/prisma.module";
 import { AiModule } from "./modules/ai/ai.module";
@@ -28,6 +29,7 @@ import { WhatsAppModule } from "./modules/whatsapp/whatsapp.module";
     ConfigModule,
     LoggerModule,
     PrismaModule,
+    MailModule,
     HealthModule,
     WhatsAppModule,
     AuthModule,
