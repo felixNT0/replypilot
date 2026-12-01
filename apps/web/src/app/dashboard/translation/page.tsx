@@ -59,6 +59,7 @@ export default function TranslationPage() {
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
+      setLoading(false);
     } finally {
       setLoading(false);
     }

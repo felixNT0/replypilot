@@ -1,4 +1,5 @@
 import { ThemeProvider } from "@/components/theme-provider";
+import { ProgressProvider } from "@/components/progress-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/context/auth-context";
 import { SocketProvider } from "@/context/socket-context";
@@ -73,11 +74,13 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <ProgressProvider>
           <AuthProvider>
             <ToastProvider>
               <SocketProvider>{children}</SocketProvider>
             </ToastProvider>
           </AuthProvider>
+          </ProgressProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -56,6 +56,7 @@ export default function ContactsPage() {
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
+      setLoading(false);
     }
   };
 

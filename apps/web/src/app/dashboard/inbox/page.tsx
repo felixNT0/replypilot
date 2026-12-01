@@ -111,6 +111,7 @@ export default function InboxPage() {
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
+      setLoading(false);
     } finally {
       setLoading(false);
     }
