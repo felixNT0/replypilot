@@ -36,10 +36,13 @@ export async function apiRequest(
 
   const url = `${API_URL}${endpoint}`;
 
+  // 20s ceiling: without it a hung API/DB connection leaves pages on
+  // skeletons forever. On timeout the caller's catch shows an error state.
   const response = await fetch(url, {
     ...options,
     headers,
     credentials: "include",
+    signal: options.signal ?? AbortSignal.timeout(20000),
   });
 
   if (!response.ok) {
