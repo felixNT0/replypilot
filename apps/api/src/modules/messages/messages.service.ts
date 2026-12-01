@@ -1,4 +1,3 @@
-import { Cron } from "@nestjs/schedule";
 import {
     BadRequestException,
     ForbiddenException,
@@ -6,13 +5,14 @@ import {
     Logger,
     NotFoundException,
 } from "@nestjs/common";
+import { Cron } from "@nestjs/schedule";
+import { verifyBusinessAccess } from "../../common/access/business-access";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { StorageService } from "../../common/storage/storage.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
 import { SendMediaMessageDto } from "./dto/send-media-message.dto";
 import { SendMessageDto } from "./dto/send-message.dto";
-import { verifyBusinessAccess } from "../../common/access/business-access";
 
 @Injectable()
 export class MessagesService {
@@ -60,7 +60,7 @@ export class MessagesService {
     await this.verifyBusinessAccess(businessId, userId);
 
     const conversation = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, businessId },
+      where: { id: conversationId, businessId, deletedAt: null },
     });
 
     if (!conversation) {
@@ -69,7 +69,7 @@ export class MessagesService {
 
     // Fetch the latest 500 messages (desc) then return oldest-first
     const latest = await this.prisma.message.findMany({
-      where: { conversationId },
+      where: { conversationId, deletedAt: null },
       include: {
         sentBy: {
           select: {
@@ -96,7 +96,7 @@ export class MessagesService {
     await this.verifyBusinessAccess(businessId, userId);
 
     const conversation = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, businessId },
+      where: { id: conversationId, businessId, deletedAt: null },
       include: { contact: true },
     });
 
@@ -195,7 +195,7 @@ export class MessagesService {
     await this.verifyBusinessAccess(businessId, userId);
 
     const conversation = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, businessId },
+      where: { id: conversationId, businessId, deletedAt: null },
       include: { contact: true },
     });
 

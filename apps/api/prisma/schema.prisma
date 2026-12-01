@@ -245,6 +245,7 @@ model Conversation {
   lastCustomerMessageAt DateTime?
   humanTakeoverAt       DateTime?
   aiResumedAt           DateTime?
+  deletedAt             DateTime?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -292,6 +293,7 @@ model Message {
   failedAt          DateTime?
   failureReason     String?
   retryCount        Int              @default(0)
+  deletedAt         DateTime?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   sentById          String?

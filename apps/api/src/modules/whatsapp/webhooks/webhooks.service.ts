@@ -149,7 +149,7 @@ export class WebhooksService {
 
           // Find latest conversation for this contact
           let conversation = await tx.conversation.findFirst({
-            where: { contactId: contact.id, businessId },
+            where: { contactId: contact.id, businessId, deletedAt: null },
             orderBy: { createdAt: "desc" },
           });
 

@@ -113,29 +113,36 @@ export class PaystackProvider implements PaymentProvider {
       params.amount,
     );
 
-    const sub = await this.api<{
+    // Paystack's /subscription endpoint requires the customer to already
+    // hold a saved card authorization — new customers get
+    // "customer has no saved authorizations". The reliable recurring flow
+    // is transaction initialize with `plan`: the first successful charge
+    // captures the card mandate and Paystack creates the subscription
+    // automatically for future renewals.
+    const tx = await this.api<{
       data: {
-        subscription_code: string;
-        authorization_url?: string;
-        email_token?: string;
+        authorization_url: string;
+        reference: string;
+        access_code: string;
       };
-    }>("/subscription", {
+    }>("/transaction/initialize", {
       method: "POST",
       body: JSON.stringify({
-        customer: customer.customer_code,
+        email: params.customerEmail,
+        amount: params.amount, // kobo
         plan: planCode,
+        callback_url: params.successUrl,
+        metadata: {
+          ...params.metadata,
+          planKey: params.planKey,
+          paystack_customer_code: customer.customer_code,
+        },
       }),
     });
 
-    // Paystack returns an authorization_url for the first charge when the
-    // customer has no active authorization yet.
-    const checkoutUrl =
-      sub.data.authorization_url ||
-      `https://checkout.paystack.com/${sub.data.subscription_code}`;
-
     return {
-      checkoutUrl,
-      providerRef: sub.data.subscription_code,
+      checkoutUrl: tx.data.authorization_url,
+      providerRef: tx.data.reference,
     };
   }
 
@@ -197,6 +204,7 @@ export class PaystackProvider implements PaymentProvider {
       "invoice.create",
       "invoice.update",
       "invoice.payment_failed",
+      "invoice.payment_success",
       "charge.success",
     ]);
 

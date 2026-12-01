@@ -97,6 +97,16 @@ export class ConversationsController {
     return this.conversationsService.createNote(conversationId, businessId, userId, dto);
   }
 
+  @Delete(':id')
+  @ApiOperation({ summary: 'Soft-delete a conversation' })
+  async remove(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.softDelete(conversationId, businessId, userId);
+  }
+
   @Delete(':id/notes/:noteId')
   @ApiOperation({ summary: 'Delete an internal note' })
   async deleteNote(

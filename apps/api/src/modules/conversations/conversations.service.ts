@@ -35,10 +35,11 @@ export class ConversationsService {
     await this.verifyBusinessAccess(businessId, userId);
 
     return this.prisma.conversation.findMany({
-      where: { businessId },
+      where: { businessId, deletedAt: null },
       include: {
         contact: true,
         messages: {
+          where: { deletedAt: null },
           orderBy: { createdAt: 'desc' },
           take: 1,
         },
@@ -66,10 +67,12 @@ export class ConversationsService {
       where: {
         id: conversationId,
         businessId,
+        deletedAt: null,
       },
       include: {
         contact: true,
         messages: {
+          where: { deletedAt: null },
           orderBy: { createdAt: 'asc' },
         },
         assignedTo: {
@@ -93,8 +96,16 @@ export class ConversationsService {
   async update(conversationId: string, businessId: string, userId: string, dto: UpdateConversationDto) {
     await this.verifyBusinessAccess(businessId, userId);
 
+    const existing = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, businessId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException("Conversation not found");
+    }
+
     const conversation = await this.prisma.conversation.update({
-      where: { id: conversationId },
+      where: { id: existing.id },
       data: dto,
       include: {
         contact: true,
@@ -254,7 +265,7 @@ export class ConversationsService {
     await this.verifyBusinessAccess(businessId, userId);
 
     const conversation = await this.prisma.conversation.findFirst({
-      where: { id: conversationId, businessId },
+      where: { id: conversationId, businessId, deletedAt: null },
       select: { id: true },
     });
 
@@ -263,6 +274,30 @@ export class ConversationsService {
     }
 
     return conversation;
+  }
+
+  async softDelete(
+    conversationId: string,
+    businessId: string,
+    userId: string,
+  ) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, businessId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!conversation) {
+      throw new NotFoundException("Conversation not found");
+    }
+
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { deletedAt: new Date(), status: "RESOLVED" },
+    });
+
+    this.logger.log(`Conversation soft-deleted: ${conversationId}`);
+    return { deleted: true };
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {
