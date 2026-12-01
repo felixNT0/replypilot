@@ -109,7 +109,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { user, logout, loading } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -167,12 +167,15 @@ export default function DashboardLayout({
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      className={`relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                         active
                           ? "bg-whatsapp-green/10 text-whatsapp-green-dark dark:text-whatsapp-green"
                           : "text-whatsapp-gray dark:text-whatsapp-dark-text hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover"
                       }`}
                     >
+                      {active && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r bg-whatsapp-green" aria-hidden="true" />
+                      )}
                       <NavIcon
                         name={item.icon}
                         className={`w-5 h-5 ${active ? "text-whatsapp-green" : "text-whatsapp-gray dark:text-whatsapp-dark-secondary-text"}`}
@@ -191,11 +194,20 @@ export default function DashboardLayout({
         <div className="flex items-center gap-2 px-2">
           <button
             type="button"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover transition-colors"
             aria-label="Toggle theme"
           >
-            {theme === "dark" ? "☀️" : "🌙"} Theme
+            {resolvedTheme === "dark" ? (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.8} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            )}
+            Theme
           </button>
           <button
             type="button"
@@ -248,6 +260,9 @@ export default function DashboardLayout({
             </svg>
           </button>
           <span className="text-lg font-bold text-whatsapp-green">ReplyPilot</span>
+          <span className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text truncate">
+            {NAV_GROUPS.flatMap((g) => g.items).find((i) => isActive(i.href))?.label}
+          </span>
         </div>
         <main className="flex-1 min-w-0">{children}</main>
       </div>
