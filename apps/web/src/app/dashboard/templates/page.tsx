@@ -8,7 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface MessageTemplate {
   id: string;
@@ -111,9 +111,7 @@ export default function TemplatesPage() {
   const categories = ["general", "greetings", "orders", "faq", "support", "marketing"];
 
   if (loading) {
-    return (
-      <PageLoader label="Loading templates..." />
-    );
+    return <PageSkeleton />;
   }
 
   return (

@@ -314,6 +314,14 @@ Required env vars are documented in `apps/api/.env.example` and `apps/web/.env.e
 6. Set `PUBLIC_API_URL` to the public API URL so WhatsApp media links resolve
 7. Rotate any credentials that were committed to `.env` during development
 
+## Authentication
+
+The dashboard uses **httpOnly cookie sessions**: `access_token` (7d) and
+`refresh_token` (30d, scoped to `/auth`) are set on login/register/refresh
+and never exposed to JavaScript. The API still accepts `Authorization:
+Bearer` tokens for non-browser clients, and Socket.IO connections
+authenticate via the same cookie (or `auth.token` for API clients).
+
 ## Environment Variables
 
 See `.env.example` for all required environment variables.
@@ -327,7 +335,11 @@ enabled; unconfigured providers return an error at checkout:
 - `PAYSTACK_SECRET_KEY` — Paystack payment pages (NGN)
 - `FLUTTERWAVE_SECRET_KEY` / `FLUTTERWAVE_WEBHOOK_HASH` — Flutterwave (NGN)
 
-Webhook endpoints: `POST /api/billing/webhooks/{stripe|paystack|flutterwave}`.
+Webhook endpoints: `POST /billing/webhooks/{stripe|paystack|flutterwave}`.
+All three providers now support **native recurring subscriptions**:
+Stripe subscriptions, Paystack Plans+Subscriptions, and Flutterwave
+Payment Plans (`payment_plan` on the initial charge; recurring charges
+are matched back to the business via the stored customer id).
 Plans (Free/Starter/Pro/Business) are seeded automatically on API boot and
 contact limits are enforced per plan.
 

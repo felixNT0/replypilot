@@ -1,6 +1,6 @@
 "use client";
 
-import { PageLoader } from "@/components/ui/page-loader";
+import { PageSkeleton } from "@/components/ui/page-loader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/components/ui/toast";
@@ -130,7 +130,7 @@ function BillingContent() {
     }
   };
 
-  if (authLoading || loading) return <PageLoader label="Loading billing..." />;
+  if (authLoading || loading) return <PageSkeleton />;
 
   const currentPlanKey = subInfo?.effectivePlan?.key || "free";
   const activeSub = subInfo?.subscription;
@@ -267,7 +267,7 @@ function BillingContent() {
 
 export default function BillingPage() {
   return (
-    <Suspense fallback={<PageLoader label="Loading billing..." />}>
+    <Suspense fallback={<PageSkeleton />}>
       <BillingContent />
     </Suspense>
   );

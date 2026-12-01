@@ -4,10 +4,10 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002";
 
 let socket: Socket | null = null;
 
-export function getSocket(token: string): Socket {
+export function getSocket(): Socket {
   if (!socket) {
     socket = io(API_URL, {
-      auth: { token },
+      withCredentials: true,
       transports: ["websocket"],
       reconnection: true,
       reconnectionAttempts: Infinity,

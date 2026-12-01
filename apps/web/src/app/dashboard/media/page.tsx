@@ -8,7 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { api, resolveFileUrl } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface MediaItem {
   id: string;
@@ -142,9 +142,7 @@ export default function MediaPage() {
   };
 
   if (loading) {
-    return (
-      <PageLoader label="Loading media..." />
-    );
+    return <PageSkeleton />;
   }
 
   return (

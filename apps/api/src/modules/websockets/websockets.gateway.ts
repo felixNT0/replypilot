@@ -56,9 +56,15 @@ export class WebsocketsGateway
 
   async handleConnection(client: Socket) {
     try {
+      const cookieToken = client.handshake.headers.cookie
+        ?.split(";")
+        .map((c) => c.trim())
+        .find((c) => c.startsWith("access_token="))
+        ?.split("=")[1];
       const token =
         client.handshake.auth.token ||
-        client.handshake.headers.authorization?.replace("Bearer ", "");
+        client.handshake.headers.authorization?.replace("Bearer ", "") ||
+        (cookieToken ? decodeURIComponent(cookieToken) : undefined);
 
       if (!token) {
         this.logger.warn(

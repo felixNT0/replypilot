@@ -16,12 +16,12 @@ const SocketContext = createContext<SocketContextType | undefined>(undefined);
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
-  const { token } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (token) {
-      const newSocket = getSocket(token);
+    if (user) {
+      const newSocket = getSocket();
       setSocket(newSocket);
 
       newSocket.on('connect', () => {
@@ -53,7 +53,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         disconnectSocket();
       };
     }
-  }, [token, toast]);
+  }, [user, toast]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected }}>

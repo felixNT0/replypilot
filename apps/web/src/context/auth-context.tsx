@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '@/lib/api';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 interface User {
   id: string;
@@ -12,7 +12,6 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, firstName?: string, lastName?: string) => Promise<void>;
   logout: () => void;
@@ -23,52 +22,45 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem('token');
+    // Tokens live in httpOnly cookies — only the user profile is stored locally.
+    // The first API call will trigger a silent refresh if the cookie expired.
     const storedUser = localStorage.getItem('user');
-
-    if (storedToken && storedUser) {
-      setToken(storedToken);
-      setUser(JSON.parse(storedUser));
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch {
+        localStorage.removeItem('user');
+      }
     }
     setLoading(false);
   }, []);
 
+  const persistUser = (response: { user: User }) => {
+    localStorage.setItem('user', JSON.stringify(response.user));
+    setUser(response.user);
+  };
+
   const login = async (email: string, password: string) => {
     const response = await api.post('/auth/login', { email, password });
-    localStorage.setItem('token', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
-    localStorage.setItem('user', JSON.stringify(response.user));
-    setToken(response.accessToken);
-    setUser(response.user);
+    persistUser(response);
   };
 
   const register = async (email: string, password: string, firstName?: string, lastName?: string) => {
     const response = await api.post('/auth/register', { email, password, firstName, lastName });
-    localStorage.setItem('token', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
-    localStorage.setItem('user', JSON.stringify(response.user));
-    setToken(response.accessToken);
-    setUser(response.user);
+    persistUser(response);
   };
 
   const logout = () => {
-    const rt = localStorage.getItem('refreshToken');
-    if (rt) {
-      api.post('/auth/logout').catch(() => {});
-    }
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
+    api.post('/auth/logout').catch(() => {});
     localStorage.removeItem('user');
-    setToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

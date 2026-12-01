@@ -9,20 +9,14 @@ export function resolveFileUrl(url: string): string {
 let refreshPromise: Promise<boolean> | null = null;
 
 async function tryRefreshToken(): Promise<boolean> {
-  const refreshToken = localStorage.getItem("refreshToken");
-  if (!refreshToken) return false;
-
   try {
     const res = await fetch(`${API_URL}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
+      credentials: "include",
+      body: "{}",
     });
-    if (!res.ok) return false;
-    const data = await res.json();
-    localStorage.setItem("token", data.accessToken);
-    localStorage.setItem("refreshToken", data.refreshToken);
-    return true;
+    return res.ok;
   } catch {
     return false;
   }
@@ -33,8 +27,6 @@ export async function apiRequest(
   options: RequestInit = {},
   _retried = false,
 ): Promise<Response> {
-  const token = localStorage.getItem("token");
-
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData
       ? {}
@@ -42,15 +34,12 @@ export async function apiRequest(
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
   const url = `${API_URL}${endpoint}`;
 
   const response = await fetch(url, {
     ...options,
     headers,
+    credentials: "include",
   });
 
   if (!response.ok) {
@@ -62,8 +51,6 @@ export async function apiRequest(
       if (refreshed) {
         return apiRequest(endpoint, options, true);
       }
-      localStorage.removeItem("token");
-      localStorage.removeItem("refreshToken");
       localStorage.removeItem("user");
       if (!window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";

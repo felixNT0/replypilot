@@ -1,10 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
-  CheckoutParams,
-  CheckoutResult,
-  PaymentProvider,
-  WebhookEvent,
+    CheckoutParams,
+    CheckoutResult,
+    PaymentProvider,
+    WebhookEvent,
 } from "./payment-provider.interface";
 
 const FLUTTERWAVE_BASE = "https://api.flutterwave.com/v3";
@@ -25,8 +25,40 @@ export class FlutterwaveProvider implements PaymentProvider {
     return !!this.secretKey;
   }
 
+  private async ensurePaymentPlan(
+    params: CheckoutParams,
+  ): Promise<{ id: number; token: string }> {
+    if (params.providerPlanId) {
+      return { id: Number(params.providerPlanId), token: "" };
+    }
+    const res = await fetch(`${FLUTTERWAVE_BASE}/payment-plans`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: params.planName,
+        amount: params.amount / 100, // major units
+        currency: params.currency.toUpperCase(),
+        interval: "monthly",
+      }),
+    });
+    const data = (await res.json()) as {
+      status: string;
+      message: string;
+      data?: { id: number; plan_token: string };
+    };
+    if (data.status !== "success" || !data.data) {
+      throw new Error(`Flutterwave plan creation failed: ${data.message}`);
+    }
+    return { id: data.data.id, token: data.data.plan_token };
+  }
+
   async createCheckout(params: CheckoutParams): Promise<CheckoutResult> {
     if (!this.secretKey) throw new Error("Flutterwave is not configured");
+
+    const plan = await this.ensurePaymentPlan(params);
 
     const txRef = `rp-${params.metadata.businessId}-${Date.now()}`;
     const res = await fetch(`${FLUTTERWAVE_BASE}/payments`, {
@@ -40,6 +72,7 @@ export class FlutterwaveProvider implements PaymentProvider {
         amount: params.amount / 100, // flutterwave expects major units
         currency: params.currency.toUpperCase(),
         redirect_url: params.successUrl,
+        payment_plan: plan.id, // subscribes the customer to recurring billing
         customer: { email: params.customerEmail },
         customizations: {
           title: "ReplyPilot",
@@ -60,7 +93,11 @@ export class FlutterwaveProvider implements PaymentProvider {
       throw new Error(`Flutterwave checkout failed: ${data.message}`);
     }
 
-    return { checkoutUrl: data.data.link, providerRef: txRef };
+    return {
+      checkoutUrl: data.data.link,
+      providerRef: txRef,
+      planRef: String(plan.id),
+    };
   }
 
   async parseWebhook(
@@ -92,16 +129,24 @@ export class FlutterwaveProvider implements PaymentProvider {
     const eventId = `${payload.event}:${payload.data?.id ?? payload.data?.tx_ref}`;
     const result: WebhookEvent = { eventId, type: payload.event };
 
-    if (payload.event === "charge.completed") {
+    const isCancelEvent = /cancel/i.test(payload.event);
+    const isCharge = payload.event === "charge.completed";
+
+    if (isCharge || isCancelEvent) {
+      let verifiedCustomerId: number | undefined;
       // Verify the transaction server-side before trusting it
-      if (payload.data?.id) {
+      if (isCharge && payload.data?.id) {
         const verifyRes = await fetch(
           `${FLUTTERWAVE_BASE}/transactions/${payload.data.id}/verify`,
           { headers: { Authorization: `Bearer ${this.secretKey}` } },
         );
         const verifyData = (await verifyRes.json()) as {
           status: string;
-          data?: { status?: string; tx_ref?: string; customer?: { id?: number } };
+          data?: {
+            status?: string;
+            tx_ref?: string;
+            customer?: { id?: number };
+          };
         };
         if (
           verifyData.status !== "success" ||
@@ -109,15 +154,17 @@ export class FlutterwaveProvider implements PaymentProvider {
         ) {
           throw new Error("Flutterwave transaction verification failed");
         }
+        verifiedCustomerId = verifyData.data?.customer?.id;
       }
 
       result.subscriptionEvent = {
         providerCustomerId:
-          payload.data?.customer?.id?.toString() ??
-          verifySafeCustomerId(payload),
-        providerSubscriptionId: payload.data?.tx_ref,
+          verifiedCustomerId?.toString() ??
+          payload.data?.customer?.id?.toString(),
+        providerSubscriptionId:
+          payload.data?.tx_ref ?? payload.data?.id?.toString(),
         planKey: payload.data?.meta?.planKey,
-        status: "ACTIVE",
+        status: isCancelEvent ? "CANCELED" : "ACTIVE",
         metadata: payload.data?.meta,
       };
     }
@@ -126,8 +173,3 @@ export class FlutterwaveProvider implements PaymentProvider {
   }
 }
 
-function verifySafeCustomerId(payload: {
-  data?: { customer?: { id?: number } };
-}): string | undefined {
-  return payload.data?.customer?.id?.toString();
-}

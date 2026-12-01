@@ -14,21 +14,14 @@ describe("apiRequest", () => {
     vi.unstubAllGlobals();
   });
 
-  it("attaches bearer token when present", async () => {
-    localStorage.setItem("token", "tok123");
+  it("sends cookies with every request", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
 
     await apiRequest("/businesses");
 
     const [, init] = fetchMock.mock.calls[0];
-    expect(init.headers.Authorization).toBe("Bearer tok123");
+    expect(init.credentials).toBe("include");
     expect(init.headers["Content-Type"]).toBe("application/json");
-  });
-
-  it("omits Authorization header without token", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-    await apiRequest("/health");
-    const [, init] = fetchMock.mock.calls[0];
     expect(init.headers.Authorization).toBeUndefined();
   });
 
@@ -41,8 +34,23 @@ describe("apiRequest", () => {
     expect(init.headers["Content-Type"]).toBeUndefined();
   });
 
-  it("clears auth state and redirects on 401", async () => {
-    localStorage.setItem("token", "expired");
+  it("refreshes via cookie then retries on 401", async () => {
+    localStorage.setItem("user", "{}");
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(new Response("{}", { status: 200 })) // refresh ok
+      .mockResolvedValueOnce(new Response("{}", { status: 200 })); // retry ok
+
+    await apiRequest("/businesses");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const refreshCall = fetchMock.mock.calls[1];
+    expect(refreshCall[0]).toContain("/auth/refresh");
+    expect(refreshCall[1].credentials).toBe("include");
+  });
+
+  it("clears user and redirects when refresh also fails", async () => {
     localStorage.setItem("user", "{}");
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ message: "Unauthorized" }), { status: 401 }),
@@ -51,7 +59,6 @@ describe("apiRequest", () => {
     await expect(apiRequest("/businesses")).rejects.toThrow(
       "Session expired",
     );
-    expect(localStorage.getItem("token")).toBeNull();
     expect(localStorage.getItem("user")).toBeNull();
   });
 

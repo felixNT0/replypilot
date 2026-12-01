@@ -9,11 +9,15 @@ export interface CheckoutParams {
   successUrl: string;
   cancelUrl: string;
   metadata: Record<string, string>;
+  /** Existing provider-side plan id, if one was previously created */
+  providerPlanId?: string;
 }
 
 export interface CheckoutResult {
   checkoutUrl: string;
   providerRef?: string;
+  /** Provider-side recurring plan id created/used for this checkout */
+  planRef?: string;
 }
 
 export interface WebhookEvent {

@@ -6,7 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface Business {
   id: string;
@@ -94,9 +94,7 @@ export default function SettingsPage() {
   };
 
   if (loading) {
-    return (
-      <PageLoader label="Loading..." />
-    );
+    return <PageSkeleton />;
   }
 
   return (

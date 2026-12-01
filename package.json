@@ -25,10 +25,12 @@
     "prisma:seed": "pnpm --filter @replypilot/api prisma:seed",
     "security:audit": "./scripts/security-audit.sh",
     "db:backup": "./scripts/backup-database.sh",
-    "secrets:generate": "./scripts/generate-secrets.sh"
+    "secrets:generate": "./scripts/generate-secrets.sh",
+    "loadtest": "autocannon -c 50 -d 30 ${LOADTEST_URL:-http://localhost:3002/health}"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "autocannon": "^8.0.0",
     "prettier": "^3.4.2",
     "typescript": "^6.0.3"
   },

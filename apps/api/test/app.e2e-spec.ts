@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
+import { io, Socket } from "socket.io-client";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter";
@@ -263,6 +264,43 @@ describe("ReplyPilot API (e2e)", () => {
         .send({ planKey: "pro", provider: "paystack" });
       // 400 if paystack not configured in test env
       expect([400, 201, 200]).toContain(res.status);
+    });
+  });
+
+  describe("websockets", () => {
+    it("rejects connections without a token", async () => {
+      await app.listen(0);
+      const port = (app.getHttpServer().address() as any).port;
+      const bad = io(`http://localhost:${port}`, {
+        auth: {},
+        transports: ["websocket"],
+        timeout: 3000,
+      });
+      // Transport connects, then the gateway middleware disconnects the
+      // socket — a rejected client sees a disconnect without a session.
+      const rejected = await new Promise<boolean>((resolve) => {
+        bad.on("disconnect", () => resolve(true));
+        bad.on("connect_error", () => resolve(true));
+        setTimeout(() => resolve(false), 3000);
+      });
+      expect(rejected).toBe(true);
+      bad.close();
+    });
+
+    it("accepts connections with a valid token", async () => {
+      const port = (app.getHttpServer().address() as any).port;
+      const good: Socket = io(`http://localhost:${port}`, {
+        auth: { token },
+        transports: ["websocket"],
+        timeout: 5000,
+      });
+      const connected = await new Promise<boolean>((resolve) => {
+        good.on("connect", () => resolve(true));
+        good.on("connect_error", () => resolve(false));
+        setTimeout(() => resolve(false), 5000);
+      });
+      expect(connected).toBe(true);
+      good.close();
     });
   });
 

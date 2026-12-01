@@ -163,8 +163,10 @@ export class BillingService implements OnModuleInit {
     const amount = isNgn ? plan.priceMonthlyNgn : plan.priceMonthlyUsd;
     const currency = isNgn ? "NGN" : "USD";
 
+    const providerPlanIds = (plan.providerPlanIds ?? {}) as Record<string, string>;
     const result = await provider.createCheckout({
       planKey: plan.key,
+      providerPlanId: providerPlanIds[providerName],
       planName: `${plan.displayName} — ReplyPilot`,
       amount,
       currency,
@@ -177,6 +179,18 @@ export class BillingService implements OnModuleInit {
         userId,
       },
     });
+
+    if (result.planRef) {
+      await this.prisma.subscriptionPlan.update({
+        where: { id: plan.id },
+        data: {
+          providerPlanIds: {
+            ...providerPlanIds,
+            [providerName]: result.planRef,
+          } as never,
+        },
+      });
+    }
 
     this.audit.log({
       userId,
@@ -225,7 +239,20 @@ export class BillingService implements OnModuleInit {
     }
 
     const sub = event.subscriptionEvent;
-    const businessId = sub.metadata?.businessId;
+    let businessId = sub.metadata?.businessId;
+
+    if (!businessId && sub.providerCustomerId) {
+      // Recurring provider charges (e.g. Flutterwave payment plans) don't
+      // carry our metadata — resolve the business from the stored
+      // provider customer id instead.
+      const existing = await this.prisma.subscription.findFirst({
+        where: {
+          provider: providerName,
+          providerCustomerId: sub.providerCustomerId,
+        },
+      });
+      businessId = existing?.businessId;
+    }
 
     if (!businessId) {
       this.logger.warn(`Webhook ${event.eventId} missing businessId metadata`);

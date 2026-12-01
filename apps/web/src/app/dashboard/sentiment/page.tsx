@@ -6,6 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface SentimentData {
   id: string;
@@ -98,11 +99,7 @@ export default function SentimentPage() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-whatsapp-background dark:bg-whatsapp-dark-bg">
-        Analyzing sentiments...
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   return (

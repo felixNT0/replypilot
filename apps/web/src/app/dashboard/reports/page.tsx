@@ -6,7 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface ApiConversation {
   id: string;
@@ -162,9 +162,7 @@ export default function ReportsPage() {
   };
 
   if (loading) {
-    return (
-      <PageLoader label="Loading reports..." />
-    );
+    return <PageSkeleton />;
   }
 
   return (

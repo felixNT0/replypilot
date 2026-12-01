@@ -5,6 +5,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageSkeleton } from "@/components/ui/page-loader";
 
 interface Insight {
   id: string;
@@ -111,11 +112,7 @@ export default function InsightsPage() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-whatsapp-background dark:bg-whatsapp-dark-bg">
-        Analyzing insights...
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   return (
