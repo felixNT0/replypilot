@@ -79,7 +79,7 @@ export default function Home() {
               </svg>
             ) : (
               <svg
-                className="w-6 h-6 text-whatsapp-gray"
+                className="w-6 h-6 text-whatsapp-gray dark:text-whatsapp-dark-text"
                 fill="currentColor"
                 viewBox="0 0 20 20"
               >

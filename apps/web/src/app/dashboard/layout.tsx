@@ -170,7 +170,7 @@ export default function DashboardLayout({
                       className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                         active
                           ? "bg-whatsapp-green/10 text-whatsapp-green-dark dark:text-whatsapp-green"
-                          : "text-whatsapp-dark-text dark:text-whatsapp-dark-text hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover"
+                          : "text-whatsapp-gray dark:text-whatsapp-dark-text hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover"
                       }`}
                     >
                       <NavIcon

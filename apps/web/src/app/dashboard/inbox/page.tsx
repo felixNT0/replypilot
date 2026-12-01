@@ -365,7 +365,7 @@ export default function InboxPage() {
                         <span
                           className={`text-xs px-2 py-1 rounded-full font-medium ${
                             conv.mode === "AI"
-                              ? "bg-whatsapp-light-green text-whatsapp-green-dark"
+                              ? "bg-whatsapp-light-green dark:bg-whatsapp-green-dark/30 text-whatsapp-green-dark dark:text-whatsapp-green"
                               : "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300"
                           }`}
                         >

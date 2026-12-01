@@ -83,7 +83,7 @@ export default function LoginPage() {
               </svg>
             ) : (
               <svg
-                className="w-5 h-5 text-whatsapp-gray"
+                className="w-5 h-5 text-whatsapp-gray dark:text-whatsapp-dark-text"
                 fill="currentColor"
                 viewBox="0 0 20 20"
               >
