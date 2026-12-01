@@ -191,14 +191,16 @@ export class AuthService {
 
   private generateToken(userId: string, email: string): string {
     const payload = { sub: userId, email };
-    const expiresIn = this.configService.get<string>('JWT_EXPIRES_IN') || '7d';
+    const expiresIn = (this.configService.get<string>('JWT_EXPIRES_IN') ||
+      '7d') as import("ms").StringValue;
     return this.jwtService.sign(payload, { expiresIn });
   }
 
   private generateRefreshToken(userId: string, email: string): string {
     const payload = { sub: userId, email, type: 'refresh' };
-    const expiresIn =
-      this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '30d';
+    const expiresIn = (this.configService.get<string>(
+      'JWT_REFRESH_EXPIRES_IN',
+    ) || '30d') as import("ms").StringValue;
     return this.jwtService.sign(payload, { expiresIn });
   }
 

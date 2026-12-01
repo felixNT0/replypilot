@@ -27,6 +27,8 @@ async function bootstrap() {
       "Permissions-Policy",
       "geolocation=(), microphone=(), camera=()",
     );
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-site");
     next();
   });
 
