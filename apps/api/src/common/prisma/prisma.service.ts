@@ -1,3 +1,4 @@
+import { Cron } from "@nestjs/schedule";
 import {
   Injectable,
   Logger,
@@ -43,6 +44,23 @@ export class PrismaService
       );
       this.logger.warn(
         `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+    }
+  }
+
+  /**
+   * Neon scale-to-zero suspends the compute after ~5min idle, which leaves
+   * pooled connections dead and the first request hanging on wake-up.
+   * A lightweight ping every 4 minutes keeps the endpoint warm in dev
+   * and low-traffic production.
+   */
+  @Cron("*/4 * * * *")
+  async keepAlive() {
+    try {
+      await this.$queryRaw`SELECT 1`;
+    } catch (error) {
+      this.logger.warn(
+        `DB keep-alive failed: ${error instanceof Error ? error.message : "unknown"}`,
       );
     }
   }
