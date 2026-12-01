@@ -5,7 +5,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { Skeleton } from "@/components/ui/page-loader";
 
 interface AnalyticsOverview {
   totals: {
@@ -112,10 +112,13 @@ export default function AnalyticsPage() {
 
   if (loading) {
     return (
-      <PageLoader label="Loading analytics..." />
+      <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Skeleton className="h-8 w-48 mb-6" /><div className="grid grid-cols-2 md:grid-cols-4 gap-4"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div><div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6"><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div>
+        </div>
+      </div>
     );
   }
-
   if (!analytics) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-whatsapp-background dark:bg-whatsapp-dark-bg">

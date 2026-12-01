@@ -135,7 +135,7 @@ export class WebhooksService {
               },
             },
             create: { businessId, whatsappNumber: normalizedPhone },
-            update: {},
+            update: { deletedAt: null },
           });
 
           // Check for duplicate message

@@ -30,7 +30,7 @@ export class AnalyticsService {
       aiModeConversations,
       humanModeConversations,
     ] = await Promise.all([
-      this.prisma.contact.count({ where: { businessId } }),
+      this.prisma.contact.count({ where: { businessId, deletedAt: null } }),
       this.prisma.conversation.count({ where: { businessId } }),
       this.prisma.conversation.count({
         where: { businessId, status: "OPEN" },

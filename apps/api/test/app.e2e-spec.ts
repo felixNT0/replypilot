@@ -168,6 +168,75 @@ describe("ReplyPilot API (e2e)", () => {
     });
   });
 
+  describe("broadcasts + templates", () => {
+    let contactId: string;
+
+    it("creates a broadcast draft and lists it", async () => {
+      const create = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/broadcasts`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          name: `E2E Broadcast ${suffix}`,
+          message: "Hello from e2e",
+          audience: "all",
+        });
+      expect(create.status).toBe(201);
+      expect(create.body.id).toBeDefined();
+
+      const list = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/broadcasts`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(list.status).toBe(200);
+      expect(
+        list.body.some((b: any) => b.name === `E2E Broadcast ${suffix}`),
+      ).toBe(true);
+    });
+
+    it("rejects invalid broadcast audience", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/broadcasts`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name: "bad", message: "x", audience: "everyone" });
+      expect(res.status).toBe(400);
+    });
+
+    it("creates a message template", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/templates`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name: `e2e-tpl-${suffix}`, content: "Hi {{name}}" });
+      expect(res.status).toBe(201);
+      expect(res.body.id).toBeDefined();
+    });
+
+    it("soft-deletes a contact and excludes it from lists", async () => {
+      // create a fresh contact
+      const create = await request(app.getHttpServer())
+        .post(`/businesses/${businessId}/contacts`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ whatsappNumber: "+15550002222", name: "Delete Me" });
+      expect(create.status).toBe(201);
+      contactId = create.body.id;
+
+      const del = await request(app.getHttpServer())
+        .delete(`/businesses/${businessId}/contacts/${contactId}`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(del.status).toBe(200);
+
+      const get = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/contacts/${contactId}`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(get.status).toBe(404);
+
+      const list = await request(app.getHttpServer())
+        .get(`/businesses/${businessId}/contacts`)
+        .set("Authorization", `Bearer ${token}`);
+      expect(
+        list.body.every((c: any) => c.id !== contactId),
+      ).toBe(true);
+    });
+  });
+
   describe("billing", () => {
     it("GET /billing/plans returns seeded plans", async () => {
       const res = await request(app.getHttpServer())

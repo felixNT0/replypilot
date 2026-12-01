@@ -8,7 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { Skeleton } from "@/components/ui/page-loader";
 
 interface TeamMember {
   id: string;
@@ -179,7 +179,11 @@ export default function TeamPage() {
 
   if (loading) {
     return (
-      <PageLoader label="Loading team..." />
+      <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Skeleton className="h-8 w-48 mb-6" /><div className="grid grid-cols-1 md:grid-cols-2 gap-4"><div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-2.5 w-1/3" /></div></div><div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-2.5 w-1/3" /></div></div><div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-2.5 w-1/3" /></div></div><div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-2.5 w-1/3" /></div></div></div>
+        </div>
+      </div>
     );
   }
 

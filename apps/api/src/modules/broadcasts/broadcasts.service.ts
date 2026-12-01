@@ -243,7 +243,7 @@ export class BroadcastsService {
   }
 
   private async resolveAudience(businessId: string, audience: string) {
-    const base = { businessId };
+    const base = { businessId, deletedAt: null };
 
     switch (audience) {
       case "vip":

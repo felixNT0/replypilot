@@ -219,6 +219,7 @@ model Contact {
   email          String?
   phone          String?
   metadata       Json?
+  deletedAt      DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -230,6 +231,7 @@ model Contact {
   @@unique([businessId, whatsappNumber])
   @@index([businessId])
   @@index([whatsappNumber])
+  @@index([businessId, deletedAt])
 }
 
 model Conversation {

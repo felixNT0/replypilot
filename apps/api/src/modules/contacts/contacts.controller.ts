@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -70,5 +71,15 @@ export class ContactsController {
     @Body() dto: UpdateContactDto,
   ) {
     return this.contactsService.update(contactId, businessId, userId, dto);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Delete contact (soft delete)" })
+  async deleteContact(
+    @Param("businessId") businessId: string,
+    @Param("id") contactId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    return this.contactsService.remove(contactId, businessId, userId);
   }
 }

@@ -253,7 +253,7 @@ export class AiService {
         this.prisma.message.count({
           where: { conversation: { businessId } },
         }),
-        this.prisma.contact.count({ where: { businessId } }),
+        this.prisma.contact.count({ where: { businessId, deletedAt: null } }),
         this.prisma.conversation.findMany({
           where: { businessId },
           orderBy: { updatedAt: "desc" },

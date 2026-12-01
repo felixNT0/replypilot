@@ -8,7 +8,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PageLoader } from "@/components/ui/page-loader";
+import { Skeleton } from "@/components/ui/page-loader";
 
 interface Broadcast {
   id: string;
@@ -156,7 +156,11 @@ export default function BroadcastPage() {
 
   if (loading) {
     return (
-      <PageLoader label="Loading broadcasts..." />
+      <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Skeleton className="h-8 w-48 mb-6" /><div className="bg-whatsapp-white dark:bg-whatsapp-dark-card rounded-lg border border-whatsapp-border dark:border-whatsapp-dark-border p-4 space-y-3"><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div><div className="flex items-center gap-4"><Skeleton className="w-10 h-10 rounded-full" /><Skeleton className="h-4 flex-1" /><Skeleton className="h-4 w-24" /></div></div>
+        </div>
+      </div>
     );
   }
 
