@@ -1,3 +1,4 @@
+import { Cron } from "@nestjs/schedule";
 import {
     BadRequestException,
     ForbiddenException,
@@ -174,6 +175,7 @@ export class MessagesService {
         data: {
           status: "FAILED",
           failedAt: new Date(),
+          retryCount: { increment: 1 },
           failureReason:
             error instanceof Error ? error.message : "Unknown error",
         },
@@ -250,6 +252,7 @@ export class MessagesService {
         data: {
           status: "FAILED",
           failedAt: new Date(),
+          retryCount: { increment: 1 },
           failureReason:
             error instanceof Error ? error.message : "Unknown error",
         },
@@ -325,6 +328,54 @@ export class MessagesService {
     );
 
     return message;
+  }
+
+  @Cron("*/5 * * * *")
+  async retryFailedMessages() {
+    const failed = await this.prisma.message.findMany({
+      where: {
+        status: "FAILED",
+        retryCount: { lt: 3 },
+        direction: "OUTGOING",
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
+      include: {
+        conversation: { include: { contact: true } },
+      },
+      take: 20,
+    });
+
+    for (const msg of failed) {
+      try {
+        const credentials = await this.getCredentials(
+          msg.conversation.businessId,
+        );
+        if (!credentials) continue;
+
+        const response = await this.whatsappService.sendTextMessage(
+          msg.conversation.contact.whatsappNumber,
+          msg.content,
+          credentials,
+        );
+
+        await this.prisma.message.update({
+          where: { id: msg.id },
+          data: {
+            status: "SENT",
+            sentAt: new Date(),
+            providerMessageId: response.messages?.[0]?.id,
+            failureReason: null,
+          },
+        });
+        this.logger.log(`Retried message ${msg.id} successfully`);
+      } catch {
+        await this.prisma.message.update({
+          where: { id: msg.id },
+          data: { retryCount: { increment: 1 } },
+        });
+        this.logger.warn(`Retry failed for message ${msg.id}`);
+      }
+    }
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {

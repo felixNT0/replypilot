@@ -1,6 +1,7 @@
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { io, Socket } from "socket.io-client";
+import * as crypto from "crypto";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { AllExceptionsFilter } from "../src/common/filters/all-exceptions.filter";
@@ -305,6 +306,67 @@ describe("ReplyPilot API (e2e)", () => {
   });
 
   describe("webhook verification", () => {
+    const appSecret = process.env.META_APP_SECRET || "test-secret";
+
+    const sign = (body: string) =>
+      "sha256=" + crypto.createHmac("sha256", appSecret).update(body).digest("hex");
+
+    const inboundPayload = JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "waba_test",
+          changes: [
+            {
+              field: "messages",
+              value: {
+                messaging_product: "whatsapp",
+                metadata: { phone_number_id: "999999999" },
+                contacts: [{ profile: { name: "E2E" }, wa_id: "15550001111" }],
+                messages: [
+                  {
+                    id: "wamid.e2e",
+                    from: "15550001111",
+                    timestamp: String(Math.floor(Date.now() / 1000)),
+                    type: "text",
+                    text: { body: "hello" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    it("POST /webhooks/whatsapp accepts a valid signature", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/webhooks/whatsapp")
+        .set("Content-Type", "application/json")
+        .set("x-hub-signature-256", sign(inboundPayload))
+        .send(inboundPayload)      .buffer(true)
+      .parse((res, callback) => {
+        let data = "";
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => callback(null, data));
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("POST /webhooks/whatsapp rejects a bad signature", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/webhooks/whatsapp")
+        .set("Content-Type", "application/json")
+        .set("x-hub-signature-256", "sha256=deadbeef")
+        .send(inboundPayload)      .buffer(true)
+      .parse((res, callback) => {
+        let data = "";
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => callback(null, data));
+      });
+      expect(res.status).toBe(403);
+    });
+
     it("GET /webhooks/whatsapp rejects bad verify token", async () => {
       const res = await request(app.getHttpServer())
         .get("/webhooks/whatsapp")
