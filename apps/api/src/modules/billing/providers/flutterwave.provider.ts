@@ -100,6 +100,40 @@ export class FlutterwaveProvider implements PaymentProvider {
     };
   }
 
+  async verifyCheckout(providerRef: string) {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(
+        `${FLUTTERWAVE_BASE}/transactions/${encodeURIComponent(providerRef)}/verify`,
+        { headers: { Authorization: `Bearer ${this.secretKey}` } },
+      );
+      const data = (await res.json()) as {
+        status: string;
+        data?: {
+          status?: string;
+          tx_ref?: string;
+          meta?: Record<string, string>;
+          customer?: { id?: number };
+        };
+      };
+      if (data.status !== "success" || data.data?.status !== "successful") {
+        return null;
+      }
+      const meta = data.data?.meta || {};
+      return {
+        planKey: meta.planKey,
+        providerCustomerId:
+          data.data?.customer?.id != null
+            ? String(data.data.customer.id)
+            : undefined,
+        providerSubscriptionId: data.data?.tx_ref,
+        metadata: meta,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async parseWebhook(
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,

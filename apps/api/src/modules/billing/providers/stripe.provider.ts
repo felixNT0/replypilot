@@ -53,6 +53,28 @@ export class StripeProvider implements PaymentProvider {
     return { checkoutUrl: session.url || "", providerRef: session.id };
   }
 
+  async verifyCheckout(providerRef: string) {
+    if (!this.stripe) return null;
+    try {
+      const session = await this.stripe.checkout.sessions.retrieve(providerRef);
+      if (session.payment_status !== "paid") return null;
+      return {
+        planKey: session.metadata?.planKey,
+        providerCustomerId:
+          typeof session.customer === "string"
+            ? session.customer
+            : session.customer?.id,
+        providerSubscriptionId:
+          typeof session.subscription === "string"
+            ? session.subscription
+            : session.subscription?.id,
+        metadata: (session.metadata || {}) as Record<string, string>,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async parseWebhook(
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,

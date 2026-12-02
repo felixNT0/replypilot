@@ -146,6 +146,36 @@ export class PaystackProvider implements PaymentProvider {
     };
   }
 
+  async verifyCheckout(providerRef: string) {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(
+        `${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(providerRef)}`,
+        { headers: { Authorization: `Bearer ${this.secretKey}` } },
+      );
+      const data = (await res.json()) as {
+        status: boolean;
+        data?: {
+          status?: string;
+          metadata?: Record<string, string>;
+          plan?: string | { plan_code?: string };
+          customer?: { customer_code?: string };
+          subscription_code?: string;
+        };
+      };
+      if (!data.status || data.data?.status !== "success") return null;
+      const meta = data.data.metadata || {};
+      return {
+        planKey: meta.planKey,
+        providerCustomerId: data.data.customer?.customer_code,
+        providerSubscriptionId: data.data.subscription_code,
+        metadata: meta,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async parseWebhook(
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,

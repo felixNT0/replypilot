@@ -47,4 +47,17 @@ export interface PaymentProvider {
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,
   ): Promise<WebhookEvent>;
+  /**
+   * Verify a completed checkout when the customer returns to the app —
+   * fallback for when webhooks can't reach the server (e.g. localhost).
+   * Returns null if the payment isn't completed.
+   */
+  verifyCheckout?(
+    providerRef: string,
+  ): Promise<{
+    planKey?: string;
+    providerCustomerId?: string;
+    providerSubscriptionId?: string;
+    metadata?: Record<string, string>;
+  } | null>;
 }

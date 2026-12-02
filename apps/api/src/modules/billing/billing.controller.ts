@@ -1,14 +1,16 @@
 import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Req,
-  UseGuards,
+    BadRequestException,
+    Body,
+    Controller,
+    Get,
+    Headers,
+    HttpCode,
+    HttpStatus,
+    Param,
+    Post,
+    Query,
+    Req,
+    UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
@@ -58,6 +60,30 @@ export class BillingController {
       userId,
       body.planKey,
       body.provider,
+    );
+  }
+
+  @Get("businesses/:businessId/verify-return")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Verify a completed checkout when the customer returns (webhook fallback)",
+  })
+  async verifyReturn(
+    @Param("businessId") businessId: string,
+    @CurrentUser("id") userId: string,
+    @Query("provider") provider: BillingProviderName,
+    @Query("ref") ref: string,
+  ) {
+    if (!ref) {
+      throw new BadRequestException("Missing payment reference");
+    }
+    return this.billingService.verifyReturnCheckout(
+      businessId,
+      userId,
+      provider,
+      ref,
     );
   }
 

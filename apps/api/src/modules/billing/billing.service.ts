@@ -171,7 +171,7 @@ export class BillingService implements OnModuleInit {
       amount,
       currency,
       customerEmail,
-      successUrl: `${appUrl}/dashboard/billing?checkout=success`,
+      successUrl: `${appUrl}/dashboard/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${appUrl}/dashboard/billing?checkout=cancelled`,
       metadata: {
         businessId,
@@ -265,31 +265,14 @@ export class BillingService implements OnModuleInit {
         })
       : null;
 
-    const periodEnd =
-      sub.currentPeriodEnd ??
-      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-    await this.prisma.subscription.upsert({
-      where: { businessId },
-      create: {
-        businessId,
-        planId: plan?.id ?? (await this.prisma.subscriptionPlan.findUniqueOrThrow({ where: { key: "free" } })).id,
-        provider: providerName,
-        providerCustomerId: sub.providerCustomerId,
-        providerSubscriptionId: sub.providerSubscriptionId,
-        status: sub.status,
-        currentPeriodStart: new Date(),
-        currentPeriodEnd: periodEnd,
-      },
-      update: {
-        provider: providerName,
-        providerCustomerId: sub.providerCustomerId,
-        providerSubscriptionId: sub.providerSubscriptionId,
-        status: sub.status,
-        ...(plan ? { planId: plan.id } : {}),
-        currentPeriodEnd: periodEnd,
-        ...(sub.status === "CANCELED" ? { cancelAtPeriodEnd: true } : {}),
-      },
+    await this.applySubscriptionState({
+      businessId,
+      planKey: sub.planKey,
+      provider: providerName,
+      providerCustomerId: sub.providerCustomerId,
+      providerSubscriptionId: sub.providerSubscriptionId,
+      status: sub.status,
+      currentPeriodEnd: sub.currentPeriodEnd,
     });
 
     this.audit.log({
@@ -333,6 +316,103 @@ export class BillingService implements OnModuleInit {
     });
 
     return { message: "Subscription will cancel at period end" };
+  }
+
+  /**
+   * Verify-on-return fallback: when the customer lands back on the
+   * billing page after checkout, confirm the payment directly with the
+   * provider and activate the subscription — covers environments where
+   * webhooks can't reach the API (localhost, firewall, etc.).
+   */
+  async verifyReturnCheckout(
+    businessId: string,
+    userId: string,
+    providerName: BillingProviderName,
+    providerRef: string,
+  ) {
+    await verifyBusinessAccess(this.prisma, businessId, userId);
+
+    const provider = this.providers[providerName];
+    if (!provider?.verifyCheckout) {
+      throw new BadRequestException(
+        `${providerName} does not support return verification`,
+      );
+    }
+
+    const result = await provider.verifyCheckout(providerRef);
+    if (!result) {
+      return { verified: false };
+    }
+
+    const planKey = result.planKey || result.metadata?.planKey;
+
+    await this.applySubscriptionState({
+      businessId,
+      planKey,
+      provider: providerName,
+      providerCustomerId: result.providerCustomerId,
+      providerSubscriptionId: result.providerSubscriptionId,
+      status: "ACTIVE",
+    });
+
+    this.audit.log({
+      userId,
+      businessId,
+      action: "billing.checkout.verified_on_return",
+      resource: "Subscription",
+      metadata: { provider: providerName, planKey },
+    });
+
+    return { verified: true, planKey };
+  }
+
+  private async applySubscriptionState(sub: {
+    businessId: string;
+    planKey?: string;
+    provider: BillingProviderName;
+    providerCustomerId?: string;
+    providerSubscriptionId?: string;
+    status: "ACTIVE" | "PAST_DUE" | "CANCELED" | "TRIALING";
+    currentPeriodEnd?: Date;
+  }) {
+    const plan = sub.planKey
+      ? await this.prisma.subscriptionPlan.findUnique({
+          where: { key: sub.planKey },
+        })
+      : null;
+
+    const periodEnd =
+      sub.currentPeriodEnd ??
+      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+    await this.prisma.subscription.upsert({
+      where: { businessId: sub.businessId },
+      create: {
+        businessId: sub.businessId,
+        planId:
+          plan?.id ??
+          (
+            await this.prisma.subscriptionPlan.findUniqueOrThrow({
+              where: { key: "free" },
+            })
+          ).id,
+        provider: sub.provider,
+        providerCustomerId: sub.providerCustomerId,
+        providerSubscriptionId: sub.providerSubscriptionId,
+        status: sub.status,
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: periodEnd,
+      },
+      update: {
+        provider: sub.provider,
+        providerCustomerId: sub.providerCustomerId,
+        providerSubscriptionId: sub.providerSubscriptionId,
+        status: sub.status,
+        ...(plan ? { planId: plan.id } : {}),
+        currentPeriodEnd: periodEnd,
+        ...(sub.status === "CANCELED" ? { cancelAtPeriodEnd: true } : {}),
+      },
+    });
   }
 
   async getPlanLimits(businessId: string) {

@@ -7,7 +7,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 type Plan = {
   id: string;
@@ -60,6 +60,7 @@ function BillingContent() {
   const [provider, setProvider] = useState<string>("stripe");
   const [loading, setLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  const checkoutHandled = useRef(false);
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
@@ -68,13 +69,50 @@ function BillingContent() {
 
   useEffect(() => {
     const status = searchParams.get("checkout");
+    if (checkoutHandled.current) return;
     if (status === "success") {
-      toast.success("Payment received! Your plan will activate shortly.");
-      router.replace("/dashboard/billing");
+      checkoutHandled.current = true;
+      // Providers append their own ref params on redirect:
+      // stripe -> session_id, paystack -> reference/trxref,
+      // flutterwave -> transaction_id/tx_ref
+      const ref =
+        searchParams.get("session_id") ||
+        searchParams.get("reference") ||
+        searchParams.get("trxref") ||
+        searchParams.get("transaction_id") ||
+        searchParams.get("tx_ref");
+      const stored = sessionStorage.getItem("billing_checkout");
+      sessionStorage.removeItem("billing_checkout");
+      const checkoutProvider = stored
+        ? (JSON.parse(stored) as { provider?: string }).provider || provider
+        : provider;
+
+      const verifyAndFinish = async () => {
+        if (businessId && ref) {
+          try {
+            const result = await api.get<{ verified: boolean; planKey?: string }>(
+              `/billing/businesses/${businessId}/verify-return?provider=${checkoutProvider}&ref=${encodeURIComponent(ref)}`,
+            );
+            if (result.verified) {
+              toast.success("Payment confirmed — your plan is now active!");
+              await load();
+              router.replace("/dashboard/billing");
+              return;
+            }
+          } catch {
+            // verification failed — fall through to generic message
+          }
+        }
+        toast.success("Payment received! Your plan will activate shortly.");
+        router.replace("/dashboard/billing");
+      };
+      verifyAndFinish();
     } else if (status === "cancelled") {
+      checkoutHandled.current = true;
       toast.info("Checkout cancelled — no charge was made.");
       router.replace("/dashboard/billing");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, toast, router]);
 
   const load = useCallback(async () => {
@@ -108,9 +146,13 @@ function BillingContent() {
     if (!businessId) return;
     setCheckingOut(planKey);
     try {
-      const res = await api.post<{ checkoutUrl: string }>(
+      const res = await api.post<{ checkoutUrl: string; providerRef?: string }>(
         `/billing/businesses/${businessId}/checkout`,
         { planKey, provider },
+      );
+      sessionStorage.setItem(
+        "billing_checkout",
+        JSON.stringify({ provider, planKey, providerRef: res.providerRef }),
       );
       window.location.href = res.checkoutUrl;
     } catch (err: any) {
