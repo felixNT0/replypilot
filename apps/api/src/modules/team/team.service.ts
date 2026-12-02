@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { MailService } from "../../common/mail/mail.service";
 import { InviteStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { BillingService } from "../billing/billing.service";
 import { AuditService } from "../../common/audit/audit.service";
 import { CreateInviteDto } from "./dto/create-invite.dto";
 import { UpdateInviteDto } from "./dto/update-invite.dto";
@@ -17,10 +18,23 @@ export class TeamService {
     private readonly audit: AuditService,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
+    private readonly billingService: BillingService,
   ) {}
 
   async createInvite(businessId: string, userId: string, dto: CreateInviteDto) {
     await this.verifyAdminAccess(businessId, userId);
+
+    const plan = await this.billingService.getPlanLimits(businessId);
+    if (plan?.maxTeamMembers != null) {
+      const members = await this.prisma.businessMember.count({
+        where: { businessId },
+      });
+      if (members >= plan.maxTeamMembers) {
+        throw new ForbiddenException(
+          `Team member limit reached for the ${plan.displayName} plan (${plan.maxTeamMembers}). Upgrade to add more members.`,
+        );
+      }
+    }
 
     if (dto.role === "OWNER") {
       throw new ForbiddenException("Cannot invite a new owner");

@@ -3,6 +3,7 @@ import * as crypto from "crypto";
 import { Request, Response } from "express";
 import { PrismaService } from "../../../common/prisma/prisma.service";
 import { AiService } from "../../ai/ai.service";
+import { BillingService } from "../../billing/billing.service";
 import { AutoRepliesService } from "../../auto-replies/auto-replies.service";
 import { RoutingService } from "../../routing/routing.service";
 import { WebsocketsGateway } from "../../websockets/websockets.gateway";
@@ -18,6 +19,7 @@ export class WebhooksService {
     private readonly whatsappService: WhatsAppService,
     private readonly aiService: AiService,
     private readonly autoRepliesService: AutoRepliesService,
+    private readonly billingService: BillingService,
     private readonly websocketsGateway: WebsocketsGateway,
   ) {}
 
@@ -297,6 +299,13 @@ export class WebhooksService {
           `Auto-reply matched for conversation ${conversationId}`,
         );
       } else {
+        const plan = await this.billingService.getPlanLimits(businessId);
+        if (!plan?.aiRepliesEnabled) {
+          this.logger.log(
+            `AI replies disabled for business ${businessId} plan ${plan?.key}; skipping AI response`,
+          );
+          return;
+        }
         replyText = await this.aiService.generateAutoResponse(
           businessId,
           conversationId,

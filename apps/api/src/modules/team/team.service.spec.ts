@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { MailService } from '../../common/mail/mail.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from "../../common/audit/audit.service";
+import { BillingService } from "../billing/billing.service";
 import { TeamService } from './team.service';
 
 describe('TeamService', () => {
@@ -58,6 +59,10 @@ describe('TeamService', () => {
         {
           provide: AuditService,
           useValue: { log: jest.fn() },
+        },
+        {
+          provide: BillingService,
+          useValue: { getPlanLimits: jest.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();

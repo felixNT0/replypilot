@@ -7,6 +7,7 @@ import { RoutingService } from "../../routing/routing.service";
 import { WebsocketsGateway } from "../../websockets/websockets.gateway";
 import { PrismaService } from "../../../common/prisma/prisma.service";
 import { WhatsAppService } from "../whatsapp.service";
+import { BillingService } from "../../billing/billing.service";
 import { WebhooksService } from "./webhooks.service";
 
 jest.mock("../../ai/ai.service", () => ({ AiService: class {} }));
@@ -59,6 +60,10 @@ describe("WebhooksService", () => {
         {
           provide: AutoRepliesService,
           useValue: { findMatchingReply: jest.fn() },
+        },
+        {
+          provide: BillingService,
+          useValue: { getPlanLimits: jest.fn().mockResolvedValue({ aiRepliesEnabled: true }) },
         },
         {
           provide: WebsocketsGateway,

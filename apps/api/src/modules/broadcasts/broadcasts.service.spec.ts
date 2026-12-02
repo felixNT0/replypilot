@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { BillingService } from "../billing/billing.service";
 import { BroadcastsService } from './broadcasts.service';
 
 jest.mock('../whatsapp/whatsapp.service', () => ({
@@ -60,6 +61,10 @@ describe('BroadcastsService', () => {
         {
           provide: AuditService,
           useValue: { log: jest.fn() },
+        },
+        {
+          provide: BillingService,
+          useValue: { getPlanLimits: jest.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();

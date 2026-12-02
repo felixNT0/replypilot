@@ -1,6 +1,7 @@
 import { BroadcastAudience } from "@prisma/client";
 import {
     BadRequestException,
+    ForbiddenException,
     Injectable,
     Logger,
     NotFoundException
@@ -9,6 +10,7 @@ import { Cron } from "@nestjs/schedule";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
+import { BillingService } from "../billing/billing.service";
 import { CreateBroadcastDto } from "./dto/create-broadcast.dto";
 import { UpdateBroadcastDto } from "./dto/update-broadcast.dto";
 import { verifyBusinessAccess } from "../../common/access/business-access";
@@ -23,6 +25,7 @@ export class BroadcastsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly whatsappService: WhatsAppService,
+    private readonly billingService: BillingService,
   ) {}
 
   async create(businessId: string, userId: string, dto: CreateBroadcastDto) {
@@ -116,6 +119,8 @@ export class BroadcastsService {
       throw new NotFoundException("Broadcast not found");
     }
 
+    await this.enforceBroadcastLimit(broadcast.businessId);
+
     const recipientCount = await this.startDelivery(broadcast);
 
     return {
@@ -156,6 +161,7 @@ export class BroadcastsService {
     for (const broadcast of due) {
       try {
         this.logger.log(`Processing scheduled broadcast: ${broadcast.id}`);
+        await this.enforceBroadcastLimit(broadcast.businessId);
         await this.startDelivery(broadcast);
       } catch (error) {
         this.logger.error(
@@ -240,6 +246,30 @@ export class BroadcastsService {
     });
 
     return contacts.length;
+  }
+
+  private async enforceBroadcastLimit(businessId: string) {
+    const plan = await this.billingService.getPlanLimits(businessId);
+    const max = plan?.maxBroadcastsPerMonth;
+    if (max == null) return;
+
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+
+    const sentThisMonth = await this.prisma.broadcast.count({
+      where: {
+        businessId,
+        status: { in: ["SENT", "SENDING"] },
+        sentAt: { gte: monthStart },
+      },
+    });
+
+    if (sentThisMonth >= max) {
+      throw new ForbiddenException(
+        `Monthly broadcast limit reached for the ${plan.displayName} plan (${max}/month). Upgrade to send more broadcasts.`,
+      );
+    }
   }
 
   private async resolveAudience(businessId: string, audience: string) {
