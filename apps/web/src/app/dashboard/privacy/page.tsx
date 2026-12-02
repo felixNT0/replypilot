@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface DataRequest {
   id: string;
@@ -45,7 +46,7 @@ export default function PrivacyPage() {
 
   const fetchBusinesses = async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length > 0) {
         setBusinessId(businesses[0].id);
         fetchData(businesses[0].id);

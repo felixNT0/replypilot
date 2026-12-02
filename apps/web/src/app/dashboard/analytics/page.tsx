@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface AnalyticsOverview {
   totals: {
@@ -57,7 +58,7 @@ export default function AnalyticsPage() {
 
   const fetchBusinesses = async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length > 0) {
         fetchAnalytics(businesses[0].id);
       }

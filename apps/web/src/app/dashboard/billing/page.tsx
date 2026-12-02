@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { getBusinesses } from "@/lib/business";
 
 type Plan = {
   id: string;
@@ -117,7 +118,7 @@ function BillingContent() {
 
   const load = useCallback(async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length === 0) {
         setNoBusiness(true);
         setLoading(false);

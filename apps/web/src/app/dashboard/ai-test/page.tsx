@@ -6,6 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { getBusinesses } from "@/lib/business";
 
 interface Business {
   id: string;
@@ -39,7 +40,7 @@ export default function AITestPage() {
 
   const fetchBusinesses = async () => {
     try {
-      const data = await api.get<Business[]>("/businesses");
+      const data = await getBusinesses<Business>();
       setBusinesses(data);
       if (data.length > 0) {
         setSelectedBusiness(data[0].id);

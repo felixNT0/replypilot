@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface Contact {
   id: string;
@@ -49,7 +50,7 @@ export default function ContactsPage() {
         id: string;
         name: string;
       }
-      const businesses = await api.get<Business[]>("/businesses");
+      const businesses = await getBusinesses<Business>();
       if (businesses.length > 0) {
         setBusinessId(businesses[0].id);
         fetchContacts(businesses[0].id);

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface Business {
   id: string;
@@ -38,7 +39,7 @@ export default function SettingsPage() {
 
   const fetchBusiness = async () => {
     try {
-      const businesses = await api.get<Business[]>("/businesses");
+      const businesses = await getBusinesses<Business>();
       if (businesses.length > 0) {
         setBusiness(businesses[0]);
       }

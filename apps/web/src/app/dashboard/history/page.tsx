@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface ApiConversation {
   id: string;
@@ -57,7 +58,7 @@ export default function HistoryPage() {
 
   const fetchBusinesses = async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length > 0) {
         fetchConversations(businesses[0].id);
       } else {

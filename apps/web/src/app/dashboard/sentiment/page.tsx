@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/ui/page-loader";
+import { getBusinesses } from "@/lib/business";
 
 interface SentimentData {
   id: string;
@@ -37,7 +38,7 @@ export default function SentimentPage() {
 
   const fetchBusinesses = async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length > 0) {
         fetchSentiments(businesses[0].id);
       }

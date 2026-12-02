@@ -7,6 +7,7 @@ import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { getBusinesses } from "@/lib/business";
 
 interface WhatsAppAccount {
   id: string;
@@ -51,7 +52,7 @@ export default function WhatsAppConfigPage() {
 
   const fetchBusiness = async () => {
     try {
-      const businesses = await api.get<any[]>("/businesses");
+      const businesses = await getBusinesses();
       if (businesses.length > 0) {
         setBusinessId(businesses[0].id);
         fetchAccount(businesses[0].id);
