@@ -62,6 +62,7 @@ function BillingContent() {
   const [loading, setLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState<string | null>(null);
   const checkoutHandled = useRef(false);
+  const pendingVerify = useRef<{ provider: string; ref: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
@@ -88,26 +89,14 @@ function BillingContent() {
         ? (JSON.parse(stored) as { provider?: string }).provider || provider
         : provider;
 
-      const verifyAndFinish = async () => {
-        if (businessId && ref) {
-          try {
-            const result = await api.get<{ verified: boolean; planKey?: string }>(
-              `/billing/businesses/${businessId}/verify-return?provider=${checkoutProvider}&ref=${encodeURIComponent(ref)}`,
-            );
-            if (result.verified) {
-              toast.success("Payment confirmed — your plan is now active!");
-              await load();
-              router.replace("/dashboard/billing");
-              return;
-            }
-          } catch {
-            // verification failed — fall through to generic message
-          }
-        }
+      // businessId isn't loaded yet at this point — stash the ref and let
+      // the effect below run verification once load() finishes.
+      if (ref) {
+        pendingVerify.current = { provider: checkoutProvider, ref };
+      } else {
         toast.success("Payment received! Your plan will activate shortly.");
         router.replace("/dashboard/billing");
-      };
-      verifyAndFinish();
+      }
     } else if (status === "cancelled") {
       checkoutHandled.current = true;
       toast.info("Checkout cancelled — no charge was made.");
@@ -142,6 +131,31 @@ function BillingContent() {
   useEffect(() => {
     if (user) load();
   }, [user, load]);
+
+  // Verify-on-return: runs once businessId resolves (load() sets it)
+  useEffect(() => {
+    const pending = pendingVerify.current;
+    if (!pending || !businessId) return;
+    pendingVerify.current = null;
+
+    (async () => {
+      try {
+        const result = await api.get<{ verified: boolean; planKey?: string }>(
+          `/billing/businesses/${businessId}/verify-return?provider=${pending.provider}&ref=${encodeURIComponent(pending.ref)}`,
+        );
+        if (result.verified) {
+          toast.success("Payment confirmed — your plan is now active!");
+          await load();
+        } else {
+          toast.success("Payment received! Your plan will activate shortly.");
+        }
+      } catch {
+        toast.success("Payment received! Your plan will activate shortly.");
+      }
+      router.replace("/dashboard/billing");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [businessId]);
 
   const checkout = async (planKey: string) => {
     if (!businessId) return;
