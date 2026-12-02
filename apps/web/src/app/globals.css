@@ -57,7 +57,8 @@ body {
   transition-duration: 150ms;
 }
 
-/* Native <select> elements: keep the dropdown arrow off the right edge */
-select {
+/* Native <select> elements: keep the dropdown arrow off the right edge.
+   select[class] beats Tailwind's px-* utility specificity. */
+select[class] {
   padding-right: 2.75rem;
 }
