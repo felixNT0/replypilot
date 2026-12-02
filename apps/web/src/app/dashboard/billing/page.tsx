@@ -1,9 +1,9 @@
 "use client";
 
-import { PageSkeleton } from "@/components/ui/page-loader";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/context/auth-context";
+import { PageSkeleton } from "@/components/ui/page-loader";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -200,6 +200,9 @@ function BillingContent() {
             </button>
           ))}
         </div>
+        <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-2">
+          Pick a plan below — the button shows which provider will handle the payment.
+        </p>
       </div>
 
       {/* Plans grid */}
@@ -249,7 +252,7 @@ function BillingContent() {
                     ? "Redirecting..."
                     : plan.priceMonthlyUsd === 0
                       ? "Free plan"
-                      : `Choose ${plan.displayName}`}
+                      : `Pay with ${PROVIDERS.find((p) => p.id === provider)?.label} — ${plan.displayName}`}
               </Button>
             </div>
           );
