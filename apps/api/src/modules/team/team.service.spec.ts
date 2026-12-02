@@ -1,3 +1,4 @@
+import { ForbiddenException } from "@nestjs/common";
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MailService } from '../../common/mail/mail.service';
@@ -9,9 +10,11 @@ import { TeamService } from './team.service';
 describe('TeamService', () => {
   let service: TeamService;
 
+  const mockBilling = { getPlanLimits: jest.fn() };
   const mockPrisma = {
     businessMember: {
       create: jest.fn(),
+      count: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -62,7 +65,7 @@ describe('TeamService', () => {
         },
         {
           provide: BillingService,
-          useValue: { getPlanLimits: jest.fn().mockResolvedValue(null) },
+          useValue: mockBilling,
         },
       ],
     }).compile();
@@ -72,6 +75,7 @@ describe('TeamService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+    mockBilling.getPlanLimits.mockResolvedValue(null);
   });
 
   describe('createInvite', () => {
@@ -175,6 +179,28 @@ describe('TeamService', () => {
       const result = await service.deleteInvite(inviteId, businessId, userId);
 
       expect(result).toEqual({ message: 'Invite deleted successfully' });
+    });
+  });
+
+  describe("plan limits", () => {
+    it("blocks invites when team seat quota is reached", async () => {
+      mockPrisma.businessMember.findUnique.mockResolvedValue({
+        id: "m1",
+        role: "OWNER",
+      });
+      mockBilling.getPlanLimits.mockResolvedValue({
+        displayName: "Free",
+        maxTeamMembers: 2,
+      });
+      mockPrisma.businessMember.count.mockResolvedValue(2);
+
+      await expect(
+        service.createInvite("business-1", "user-1", {
+          email: "new@test.com",
+          role: "AGENT",
+        } as any),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.teamInvite.create).not.toHaveBeenCalled();
     });
   });
 });

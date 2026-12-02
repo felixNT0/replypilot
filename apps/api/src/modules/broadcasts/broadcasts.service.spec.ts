@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -13,6 +13,7 @@ jest.mock('../whatsapp/whatsapp.service', () => ({
 describe('BroadcastsService', () => {
   let service: BroadcastsService;
 
+  const mockBilling = { getPlanLimits: jest.fn() };
   const mockPrisma = {
     broadcast: {
       create: jest.fn(),
@@ -22,6 +23,7 @@ describe('BroadcastsService', () => {
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       delete: jest.fn(),
+      count: jest.fn(),
     },
     businessMember: {
       findUnique: jest.fn(),
@@ -64,7 +66,7 @@ describe('BroadcastsService', () => {
         },
         {
           provide: BillingService,
-          useValue: { getPlanLimits: jest.fn().mockResolvedValue(null) },
+          useValue: mockBilling,
         },
       ],
     }).compile();
@@ -74,6 +76,7 @@ describe('BroadcastsService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+    mockBilling.getPlanLimits.mockResolvedValue(null);
   });
 
   describe('create', () => {
@@ -246,6 +249,64 @@ describe('BroadcastsService', () => {
       const result = await service.delete(broadcastId, businessId, userId);
 
       expect(result).toEqual({ message: 'Broadcast deleted successfully' });
+    });
+  });
+
+  describe("plan limits", () => {
+    it("blocks send when monthly broadcast quota is reached", async () => {
+      mockPrisma.businessMember.findUnique.mockResolvedValue({
+        id: "member-123",
+        role: "OWNER",
+      });
+      mockPrisma.broadcast.findFirst.mockResolvedValue({
+        id: "broadcast-123",
+        businessId: "business-123",
+        status: "DRAFT",
+        audience: "all",
+      });
+      mockBilling.getPlanLimits.mockResolvedValue({
+        displayName: "Free",
+        maxBroadcastsPerMonth: 5,
+      });
+      mockPrisma.broadcast.count.mockResolvedValue(5);
+
+      await expect(
+        service.send("broadcast-123", "business-123", "user-123"),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("allows send when under quota", async () => {
+      const mockBroadcast = {
+        id: "broadcast-123",
+        businessId: "business-123",
+        status: "DRAFT",
+        audience: "all",
+        message: "Hi",
+      };
+      mockPrisma.businessMember.findUnique.mockResolvedValue({
+        id: "member-123",
+        role: "OWNER",
+      });
+      mockPrisma.broadcast.findFirst.mockResolvedValue(mockBroadcast);
+      mockPrisma.whatsAppAccount.findFirst.mockResolvedValue({
+        phoneNumberId: "pn-1",
+        accessToken: "t",
+        apiVersion: "v20.0",
+      });
+      mockPrisma.contact.findMany.mockResolvedValue([]);
+      mockBilling.getPlanLimits.mockResolvedValue({
+        displayName: "Pro",
+        maxBroadcastsPerMonth: 100,
+      });
+      mockPrisma.broadcast.count.mockResolvedValue(3);
+      mockPrisma.broadcast.update.mockResolvedValue({});
+      mockPrisma.broadcast.findUniqueOrThrow.mockResolvedValue(mockBroadcast);
+      mockPrisma.broadcast.updateMany.mockResolvedValue({ count: 1 });
+
+      // no recipients -> BadRequestException from startDelivery, NOT Forbidden
+      await expect(
+        service.send("broadcast-123", "business-123", "user-123"),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

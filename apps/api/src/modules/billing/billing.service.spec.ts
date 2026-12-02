@@ -37,18 +37,21 @@ describe("BillingService", () => {
     isConfigured: jest.fn().mockReturnValue(true),
     createCheckout: jest.fn().mockResolvedValue({ checkoutUrl: "https://checkout.stripe.com/x" }),
     parseWebhook: jest.fn(),
+    verifyCheckout: jest.fn(),
   };
   const mockPaystack = {
     name: "paystack",
     isConfigured: jest.fn().mockReturnValue(false),
     createCheckout: jest.fn(),
     parseWebhook: jest.fn(),
+    verifyCheckout: jest.fn(),
   };
   const mockFlutterwave = {
     name: "flutterwave",
     isConfigured: jest.fn().mockReturnValue(false),
     createCheckout: jest.fn(),
     parseWebhook: jest.fn(),
+    verifyCheckout: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -198,5 +201,66 @@ describe("BillingService", () => {
     });
     const plan = await service.getPlanLimits("b1");
     expect(plan?.maxContacts).toBe(100);
+  });
+
+  it("verifyReturnCheckout activates subscription on verified payment", async () => {
+    mockPrisma.businessMember.findUnique.mockResolvedValue({
+      userId: "u1",
+      businessId: "b1",
+      role: "OWNER",
+    });
+    mockStripe.verifyCheckout.mockResolvedValue({
+      planKey: "pro",
+      providerCustomerId: "cus_123",
+      providerSubscriptionId: "sub_123",
+      metadata: { businessId: "b1", planKey: "pro" },
+    });
+    mockPrisma.subscriptionPlan.findUnique.mockResolvedValue({
+      id: "plan-pro",
+      key: "pro",
+    });
+
+    const result = await service.verifyReturnCheckout(
+      "b1",
+      "u1",
+      "stripe",
+      "cs_test_123",
+    );
+
+    expect(result).toEqual({ verified: true, planKey: "pro" });
+    expect(mockPrisma.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { businessId: "b1" },
+        update: expect.objectContaining({ status: "ACTIVE" }),
+      }),
+    );
+  });
+
+  it("verifyReturnCheckout returns verified:false for unpaid/failed refs", async () => {
+    mockPrisma.businessMember.findUnique.mockResolvedValue({
+      userId: "u1",
+      businessId: "b1",
+      role: "OWNER",
+    });
+    mockStripe.verifyCheckout.mockResolvedValue(null);
+
+    const result = await service.verifyReturnCheckout(
+      "b1",
+      "u1",
+      "stripe",
+      "cs_test_unpaid",
+    );
+
+    expect(result).toEqual({ verified: false });
+    expect(mockPrisma.subscription.upsert).not.toHaveBeenCalled();
+  });
+
+  it("verifyReturnCheckout rejects cross-tenant access", async () => {
+    mockPrisma.businessMember.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.verifyReturnCheckout("b1", "u2", "stripe", "cs_test_123"),
+    ).rejects.toThrow();
+    expect(mockStripe.verifyCheckout).not.toHaveBeenCalled();
   });
 });
