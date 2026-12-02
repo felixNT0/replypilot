@@ -5,6 +5,7 @@ import { PageSkeleton } from "@/components/ui/page-loader";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/api";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
@@ -53,6 +54,7 @@ function BillingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [businessId, setBusinessId] = useState<string | null>(null);
+  const [noBusiness, setNoBusiness] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subInfo, setSubInfo] = useState<SubscriptionInfo | null>(null);
   const [provider, setProvider] = useState<string>("stripe");
@@ -79,6 +81,7 @@ function BillingContent() {
     try {
       const businesses = await api.get<any[]>("/businesses");
       if (businesses.length === 0) {
+        setNoBusiness(true);
         setLoading(false);
         return;
       }
@@ -131,6 +134,25 @@ function BillingContent() {
   };
 
   if (authLoading || loading) return <PageSkeleton />;
+
+  if (noBusiness) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+        <h1 className="text-2xl font-bold text-whatsapp-gray dark:text-whatsapp-dark-text">
+          Billing & Plans
+        </h1>
+        <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-3 max-w-md mx-auto">
+          You need a business before you can subscribe. Create one from the dashboard, then come back to pick a plan.
+        </p>
+        <Link
+          href="/dashboard"
+          className="inline-block mt-6 px-5 py-2.5 rounded-lg bg-whatsapp-green text-white text-sm font-semibold hover:bg-whatsapp-green-dark transition-colors"
+        >
+          Go to dashboard
+        </Link>
+      </div>
+    );
+  }
 
   const currentPlanKey = subInfo?.effectivePlan?.key || "free";
   const activeSub = subInfo?.subscription;
@@ -207,6 +229,11 @@ function BillingContent() {
 
       {/* Plans grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        {plans.length === 0 && (
+          <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text col-span-full">
+            Plans could not be loaded. Refresh the page or check your connection.
+          </p>
+        )}
         {plans.map((plan) => {
           const isCurrent = plan.key === currentPlanKey;
           const price = formatPrice(plan.priceMonthlyUsd, plan.priceMonthlyNgn, provider);
