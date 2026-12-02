@@ -56,3 +56,8 @@ body {
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }
+
+/* Native <select> elements: keep the dropdown arrow off the right edge */
+select {
+  padding-right: 2.75rem;
+}
