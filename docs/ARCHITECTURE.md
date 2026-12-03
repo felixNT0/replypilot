@@ -1,89 +1,84 @@
-# ReplyPilot Architecture
+# ReplyPilot — Architecture
 
-## Overview
-
-ReplyPilot is a modular monolith application designed for AI-powered customer communication through WhatsApp.
-
-## Technology Stack
-
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS
-- **Backend**: NestJS, TypeScript, Socket.IO
-- **Database**: PostgreSQL with Prisma ORM
-- **AI**: Google Gemini (@google/genai)
-- **Messaging**: Meta WhatsApp Business Cloud API
-- **Package Manager**: pnpm workspaces
-
-## Project Structure
+## High-level
 
 ```
-replypilot/
-├── apps/
-│   ├── web/          # Next.js frontend application
-│   └── api/          # NestJS backend API
-│       └── prisma/   # Database schema and migrations
-├── packages/
-│   └── shared/       # Shared TypeScript types and utilities
-├── docs/             # Documentation
-├── scripts/          # Utility scripts
-└── tests/            # E2E and integration tests
+┌─────────────────────────────────────────────────────────────┐
+│                        CLIENTS                               │
+│   Next.js dashboard (:3000)        WhatsApp users            │
+└───────┬───────────────────────────────┬─────────────────────┘
+        │ HTTPS + Socket.IO              │ WhatsApp Cloud API
+        ▼                                 ▼
+┌───────────────────┐            ┌──────────────────┐
+│   NestJS API      │            │  Meta webhook    │
+│   (:3002)         │◀───────────│  /webhooks/wa    │
+│                   │            └──────────────────┘
+│  ┌─────────────┐  │
+│  │ Controllers │  │  21 modules, ~108 endpoints
+│  ├─────────────┤  │
+│  │ Services    │──┼──▶ Prisma ORM
+│  ├─────────────┤  │
+│  │ Websockets  │  │  Socket.IO rooms: business:{id}, conv:{id}
+│  │ Gateway     │  │
+│  └─────────────┘  │
+└────────┬──────────┘
+         │
+         ▼
+┌──────────────────┐
+│  Neon PostgreSQL │  29 models, serverless, scale-to-zero
+└──────────────────┘
+
+External: Stripe · Paystack · Flutterwave · Gemini AI · Meta WhatsApp
 ```
 
-## Backend Modules
+## Request lifecycle (inbound WhatsApp message)
 
-- **AuthModule**: Authentication and authorization
-- **UsersModule**: User management
-- **BusinessesModule**: Business profile management
-- **BusinessMembersModule**: Team member management
-- **WhatsAppModule**: WhatsApp API integration
-- **WebhooksModule**: Incoming webhook handling
-- **ContactsModule**: Customer contact management
-- **ConversationsModule**: Conversation state and logic
-- **MessagesModule**: Message persistence and delivery
-- **AiModule**: AI provider integration and orchestration
-- **KnowledgeModule**: Business knowledge and FAQs
-- **HandoverModule**: Human takeover logic
-- **NotificationsModule**: Real-time notifications
-- **DashboardModule**: Dashboard statistics
-- **AuditLogsModule**: Audit trail
-- **HealthModule**: Health checks
+1. Meta POSTs to `/webhooks/whatsapp`
+2. Signature verified (app secret HMAC)
+3. `WebhooksService` parses entry → contacts + messages
+4. Upserts Contact, finds/creates Conversation (round-robin assigns agent)
+5. Creates Message record (INCOMING)
+6. Runs automation chain: routing rules → keyword auto-replies → AI auto-reply (if mode=AI and plan allows)
+7. Broadcasts `new-message` + `conversation-updated` to business socket room
+8. SLA clock: `lastCustomerMessageAt` set; first outbound reply stamps `firstResponseAt`/`slaBreachedAt`
 
-## Database Schema
+## Request lifecycle (outbound reply)
 
-Key entities:
+1. Dashboard POST `/conversations/:id/messages/send`
+2. `MessagesService` verifies business access + HUMAN mode
+3. Creates Message (OUTGOING, PENDING) → `markFirstResponse()` SLA check
+4. `WhatsAppService` sends via Meta Cloud API
+5. Status webhooks update message → DELIVERED → READ (drives ✓ ticks)
 
-- User, Business, BusinessMember
-- WhatsAppAccount, WhatsAppPhoneNumber
-- Contact, Conversation, Message
-- KnowledgeSource, FAQ, Product
-- AiConfiguration, AuditLog
+## Payment lifecycle
 
-## Security
+1. POST `/billing/businesses/:id/checkout` → provider checkout URL
+2. **Path A (webhooks)**: provider POSTs `/billing/webhooks/:provider` → signature verify → idempotent `PaymentEvent` → upsert Subscription
+3. **Path B (verify-on-return)**: redirect lands on `/dashboard/billing?checkout=success&{ref}` → frontend calls `/verify-return` → server verifies with provider API → same subscription upsert
+4. Plan limits enforced on contacts/broadcasts/team/AI at action time via `BillingService.getPlanLimits`
 
-- Password hashing with bcrypt
-- JWT-based authentication
-- Role-based authorization (OWNER, ADMIN, AGENT)
-- Tenant isolation by business
-- Webhook signature verification
-- Rate limiting
-- CSRF protection
-- Secure cookie handling
+## Auth flow
 
-## Real-time Communication
+- Login/register → JWT access (short) + refresh (long) in **httpOnly cookies**
+- `JwtAuthGuard` reads cookie; 401 → frontend silent-refreshes once via `/auth/refresh` → retry
+- Logout → clears cookies + revokes refresh token server-side
 
-- Socket.IO for live updates
-- Authenticated WebSocket connections
-- Authorized conversation rooms
-- Database as authoritative source
+## Realtime
 
-## Future SaaS Expansion
+- Socket.IO gateway, JWT auth on connect
+- Rooms: `business:{id}` (all events), `conversation:{id}` (message thread)
+- Events: `new-message`, `conversation-updated`, `conversation:typing`
 
-The architecture supports:
+## Data integrity patterns
 
-- Multiple businesses per user
-- Multiple WhatsApp numbers per business
-- Meta Embedded Signup
-- Subscription management
-- Advanced AI features (RAG, multi-agent)
-- Additional messaging channels
+- **Soft-delete**: `deletedAt` on Contact/Conversation/Message — filtered everywhere
+- **Idempotency**: `PaymentEvent` unique eventId; WhatsApp message dedupe by providerMessageId
+- **Tenant isolation**: every service calls `verifyBusinessAccess` / `verifyConversationAccess`
+- **Plan limits**: enforced server-side in service layer, never trusted from client
 
-_Detailed documentation will be added as the project progresses._
+## Performance patterns
+
+- `/businesses` cached 5min in sessionStorage (stale-while-revalidate) across all 20 dashboard pages
+- Prisma connection pool with `connect_timeout`/`pool_timeout`
+- Neon keep-alive cron prevents scale-to-zero stalls
+- Frontend fetch timeout 20s; API request timeouts configured
