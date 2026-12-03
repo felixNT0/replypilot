@@ -1,72 +1,55 @@
-# Deployment Guide
+# ReplyPilot — Deployment Guide
 
-*This guide will be populated as the project matures.*
+## Architecture
 
-## Overview
+```
+┌─────────────┐      ┌──────────────┐      ┌─────────────┐
+│  Next.js    │─────▶│  NestJS API  │─────▶│ Neon PG     │
+│  (web :3000)│      │  (api :3002) │      │ (Postgres)  │
+└─────────────┘      └──────┬───────┘      └─────────────┘
+                            │
+              ┌─────────────┼─────────────┐
+              ▼             ▼             ▼
+        Stripe/Paystack/  WhatsApp     AI (Gemini)
+        Flutterwave       Cloud API
+```
 
-ReplyPilot is designed for deployment to cloud infrastructure.
+## Option A — Railway (simplest, both services)
 
-## Deployment Architecture
+1. **API service**: New → Deploy from GitHub repo → root dir `apps/api`
+   - Builder: Dockerfile (`apps/api/Dockerfile`)
+   - Port: `3002` (set `PORT` env or Railway detects)
+2. **Web service**: New → same repo → root dir `apps/web`
+   - Builder: Dockerfile or Nixpacks (Next.js auto-detected)
+   - Port: `3000`
+3. **Env vars** (API): copy `apps/api/.env.example` values — production `DATABASE_URL`, `JWT_SECRET`, provider keys, `FRONTEND_URL=https://<web-domain>`
+4. **Env vars** (Web): `NEXT_PUBLIC_API_URL=https://<api-domain>`
 
-- **Frontend**: Next.js hosting (Vercel, Netlify, or similar)
-- **Backend**: Node.js hosting (Railway, Render, Fly.io, or similar)
-- **Database**: Managed PostgreSQL (Supabase, Neon, RDS, or similar)
-- **Redis**: Optional for session storage and caching
+## Option B — Vercel (web) + Railway/Render (api)
 
-## Prerequisites
+- Web → Vercel: import repo, root `apps/web`, framework Next.js auto-detected
+- API → Railway/Render with Dockerfile
 
-- Production environment variables configured
-- Database migrations applied
-- SSL certificates (HTTPS required for webhooks)
-- Webhook endpoint publicly accessible
+## Database
 
-## Environment Variables
+- Already on Neon — create/use the `production` branch
+- Run `pnpm --filter @replypilot/api prisma db push` (or `migrate deploy`) with production `DATABASE_URL`
 
-See `.env.example` for required production variables.
+## Post-deploy checklist
 
-**Critical for production:**
-- `DATABASE_URL` - PostgreSQL connection string
-- `JWT_SECRET` - Strong random secret
-- `META_APP_SECRET` - Meta app secret
-- `WHATSAPP_ACCESS_TOKEN` - WhatsApp access token
-- `GEMINI_API_KEY` - Google Gemini API key
+- [ ] `GET https://<api>/health` → `{"status":"ok","database":"connected"}`
+- [ ] Register a test account on the live web URL
+- [ ] Configure webhook URLs in Stripe/Paystack/Flutterwave dashboards
+- [ ] Configure WhatsApp webhook: `https://<api>/webhooks/whatsapp` + verify token
+- [ ] Test one payment end-to-end
+- [ ] Send/receive one real WhatsApp message
 
-## Deployment Steps
+## Local dev
 
-1. **Build applications**
-   ```bash
-   pnpm build
-   ```
+```bash
+pnpm install
+pnpm dev:api   # API on :3002
+pnpm dev:web   # Web on :3000
+```
 
-2. **Run database migrations**
-   ```bash
-   pnpm prisma:migrate deploy
-   ```
-
-3. **Deploy backend**
-   - Upload `apps/api/dist` to hosting provider
-   - Set environment variables
-   - Start with `node dist/main`
-
-4. **Deploy frontend**
-   - Upload `apps/web/.next` to hosting provider
-   - Set `NEXT_PUBLIC_API_URL` to production API URL
-
-5. **Configure webhook**
-   - Set webhook URL in Meta developer console
-   - Verify webhook signature
-   - Test webhook events
-
-## Health Checks
-
-- `/health` endpoint for API monitoring
-- Database connectivity checks
-- External API availability checks
-
-## Backup Strategy
-
-- Regular database backups
-- Audit log retention
-- Message history retention policy
-
-*Detailed deployment instructions will be added in Phase 8.*
+Env files: `apps/api/.env`, `apps/web/.env.local` (see `.env.example` files).
