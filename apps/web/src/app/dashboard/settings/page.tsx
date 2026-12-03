@@ -17,6 +17,7 @@ interface Business {
   whatsappBusinessId?: string;
   aiEnabled?: boolean;
   aiPersonality?: string;
+  slaResponseMinutes?: number;
   createdAt: string;
 }
 
@@ -66,6 +67,7 @@ export default function SettingsPage() {
         whatsappBusinessId: business.whatsappBusinessId,
         aiEnabled: business.aiEnabled,
         aiPersonality: business.aiPersonality,
+        slaResponseMinutes: business.slaResponseMinutes ?? 15,
       });
       setMessage("Settings saved successfully!");
     } catch (error: any) {
@@ -268,6 +270,28 @@ export default function SettingsPage() {
                     <option value="casual">Casual</option>
                     <option value="formal">Formal</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-whatsapp-gray dark:text-whatsapp-dark-text mb-2">
+                    SLA Response Time (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={business.slaResponseMinutes ?? 15}
+                    onChange={(e) =>
+                      setBusiness({
+                        ...business,
+                        slaResponseMinutes: parseInt(e.target.value) || 15,
+                      })
+                    }
+                    className="w-full px-4 py-3 border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg focus:outline-none focus:ring-2 focus:ring-whatsapp-green focus:border-transparent dark:bg-whatsapp-dark-input dark:text-whatsapp-dark-text"
+                  />
+                  <p className="text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text mt-1">
+                    Conversations unanswered longer than this are flagged as SLA breaches.
+                  </p>
                 </div>
               </div>
             </div>

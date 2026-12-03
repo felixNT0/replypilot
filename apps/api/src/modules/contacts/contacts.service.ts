@@ -146,6 +146,60 @@ export class ContactsService {
     return { message: "Contact deleted" };
   }
 
+  async importCsv(businessId: string, userId: string, csv: string) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const lines = csv
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 1000);
+
+    if (lines.length === 0) {
+      throw new BadRequestException("CSV is empty");
+    }
+
+    // Detect and skip a header row
+    const first = lines[0].toLowerCase();
+    const rows = /phone|whatsapp|number/.test(first) ? lines.slice(1) : lines;
+
+    let imported = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+
+    for (const [i, line] of rows.entries()) {
+      // Support comma, semicolon, or tab separated: number,name
+      const parts = line.split(/[,;\t]/).map((p) => p.trim());
+      const rawNumber = parts[0]?.replace(/\D/g, "") || "";
+      const name = parts[1] || undefined;
+
+      if (rawNumber.length < 7) {
+        skipped++;
+        errors.push(`Row ${i + 1}: invalid phone number`);
+        continue;
+      }
+
+      try {
+        await this.create(businessId, userId, {
+          whatsappNumber: `+${rawNumber}`,
+          name,
+        });
+        imported++;
+      } catch (e) {
+        skipped++;
+        errors.push(
+          `Row ${i + 1}: ${e instanceof Error ? e.message : "failed"}`,
+        );
+      }
+    }
+
+    this.logger.log(
+      `CSV import for business ${businessId}: ${imported} imported, ${skipped} skipped`,
+    );
+
+    return { imported, skipped, errors: errors.slice(0, 20) };
+  }
+
   private async verifyBusinessAccess(businessId: string, userId: string) {
     return verifyBusinessAccess(this.prisma, businessId, userId);
   }

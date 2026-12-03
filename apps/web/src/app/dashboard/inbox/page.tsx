@@ -33,6 +33,7 @@ interface Conversation {
   messages: Message[];
   lastCustomerMessageAt?: string;
   sla?: { breached: boolean; responseSeconds: number | null };
+  csatRating?: number | null;
   typingById?: string | null;
 }
 
@@ -335,6 +336,39 @@ export default function InboxPage() {
     }
   };
 
+  const exportConversation = async () => {
+    if (!selectedConversation || !businessId) return;
+    try {
+      const data = await api.get<any>(
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/export`,
+      );
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `conversation-${selectedConversation.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Conversation exported");
+    } catch {
+      toast.error("Export failed");
+    }
+  };
+
+  const recordCsat = async (rating: number) => {
+    if (!selectedConversation || !businessId) return;
+    try {
+      await api.post(
+        `/businesses/${businessId}/conversations/${selectedConversation.id}/csat`,
+        { rating },
+      );
+      setSelectedConversation({ ...selectedConversation, csatRating: rating });
+      toast.success(`CSAT recorded: ${rating}/5`);
+    } catch {
+      toast.error("Failed to record rating");
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg p-6">
@@ -464,6 +498,30 @@ export default function InboxPage() {
                       )}
                     </div>
                     <div className="flex gap-2 items-center">
+                      <div className="flex items-center gap-1" title="CSAT rating">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => recordCsat(n)}
+                            className={`text-sm ${
+                              (selectedConversation.csatRating ?? 0) >= n
+                                ? "text-yellow-400"
+                                : "text-gray-300 dark:text-gray-600"
+                            } hover:scale-110 transition-transform`}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={exportConversation}
+                        title="Export conversation"
+                      >
+                        Export
+                      </Button>
                       <button
                         type="button"
                         onClick={() => setSelectedConversation(null)}
@@ -514,6 +572,18 @@ export default function InboxPage() {
                         >
                           <div className="text-sm mb-1">{msg.content}</div>
                           <div className="text-xs opacity-70 flex items-center justify-end gap-1">
+                            {msg.direction === "OUTGOING" && (
+                              <span
+                                className={
+                                  msg.status === "READ"
+                                    ? "text-blue-400"
+                                    : ""
+                                }
+                                title={msg.status}
+                              >
+                                {msg.status === "READ" ? "✓✓" : msg.status === "DELIVERED" ? "✓✓" : "✓"}
+                              </span>
+                            )}
                             <span>{msg.senderType}</span>
                             <span>•</span>
                             <span>

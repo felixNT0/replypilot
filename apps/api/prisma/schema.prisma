@@ -251,6 +251,7 @@ model Conversation {
   slaBreachedAt         DateTime?
   typingById            String?
   typingAt              DateTime?
+  csatRating            Int?
   deletedAt             DateTime?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt

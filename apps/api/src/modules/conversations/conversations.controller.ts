@@ -55,6 +55,36 @@ export class ConversationsController {
     return this.conversationsService.update(conversationId, businessId, userId, dto);
   }
 
+  @Get(':id/export')
+  @ApiOperation({ summary: 'Export conversation as JSON' })
+  async export(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationsService.exportConversation(
+      conversationId,
+      businessId,
+      userId,
+    );
+  }
+
+  @Post(':id/csat')
+  @ApiOperation({ summary: 'Record a CSAT rating (1-5)' })
+  async csat(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: { rating: number },
+  ) {
+    return this.conversationsService.recordCsat(
+      conversationId,
+      businessId,
+      userId,
+      Number(body?.rating),
+    );
+  }
+
   @Post(':id/typing')
   @ApiOperation({ summary: 'Signal typing state for collision detection' })
   async typing(

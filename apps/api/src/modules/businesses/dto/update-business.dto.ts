@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
 
 export class UpdateBusinessDto {
   @IsString()
@@ -20,4 +20,10 @@ export class UpdateBusinessDto {
   @IsString()
   @IsOptional()
   contactInfo?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  @IsOptional()
+  slaResponseMinutes?: number;
 }

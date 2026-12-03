@@ -96,6 +96,21 @@ export default function ContactsPage() {
     }
   };
 
+  const handleCsvImport = async (file: File) => {
+    if (!businessId) return;
+    try {
+      const csv = await file.text();
+      const res = await api.post<{ imported: number; skipped: number; errors: string[] }>(
+        `/businesses/${businessId}/contacts/import`,
+        { csv },
+      );
+      toast.success(`Imported ${res.imported} contacts${res.skipped ? `, ${res.skipped} skipped` : ""}`);
+      fetchContacts(businessId);
+    } catch (err: any) {
+      toast.error(err.message || "Import failed");
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-whatsapp-background dark:bg-whatsapp-dark-bg">
@@ -146,9 +161,24 @@ export default function ContactsPage() {
               {contacts.length} contacts
             </p>
           </div>
-          <Button onClick={() => setIsAdding(!isAdding)}>
-            {isAdding ? "Cancel" : "Add Contact"}
-          </Button>
+          <div className="flex gap-2">
+            <label className="cursor-pointer">
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleCsvImport(f);
+                  e.target.value = "";
+                }}
+              />
+              <Button variant="outline" type="button">Import CSV</Button>
+            </label>
+            <Button onClick={() => setIsAdding(!isAdding)}>
+              {isAdding ? "Cancel" : "Add Contact"}
+            </Button>
+          </div>
         </div>
 
         {isAdding && (

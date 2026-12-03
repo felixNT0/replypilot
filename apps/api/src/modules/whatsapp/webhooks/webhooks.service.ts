@@ -165,6 +165,39 @@ export class WebhooksService {
                 status: "OPEN",
               },
             });
+            // Round-robin assignment to the least-loaded member
+            const members = await tx.businessMember.findMany({
+              where: { businessId },
+              select: { userId: true },
+            });
+            if (members.length > 0) {
+              const counts = await tx.conversation.groupBy({
+                by: ["assignedToId"],
+                where: {
+                  businessId,
+                  status: "OPEN",
+                  assignedToId: { in: members.map((m) => m.userId) },
+                  deletedAt: null,
+                },
+                _count: { _all: true },
+              });
+              const load = new Map(
+                counts.map((c) => [c.assignedToId, c._count._all]),
+              );
+              let best = members[0].userId;
+              let bestLoad = Infinity;
+              for (const m of members) {
+                const n = load.get(m.userId) ?? 0;
+                if (n < bestLoad) {
+                  bestLoad = n;
+                  best = m.userId;
+                }
+              }
+              conversation = await tx.conversation.update({
+                where: { id: conversation.id },
+                data: { assignedToId: best },
+              });
+            }
           }
 
           // Extract text content

@@ -28,6 +28,16 @@ import { UpdateContactDto } from "./dto/update-contact.dto";
 export class ContactsController {
   constructor(private readonly contactsService: ContactsService) {}
 
+  @Post('import')
+  @ApiOperation({ summary: 'Bulk import contacts from CSV text' })
+  async importCsv(
+    @Param('businessId') businessId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: { csv: string },
+  ) {
+    return this.contactsService.importCsv(businessId, userId, body.csv || "");
+  }
+
   @Post()
   @ApiOperation({ summary: "Create a new contact" })
   async create(
