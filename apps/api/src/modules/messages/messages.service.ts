@@ -8,6 +8,7 @@ import {
 import { Cron } from "@nestjs/schedule";
 import { verifyBusinessAccess } from "../../common/access/business-access";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { markFirstResponse } from "../../common/sla/sla.util";
 import { StorageService } from "../../common/storage/storage.service";
 import { WhatsAppService } from "../whatsapp/whatsapp.service";
 import { CreateMessageDto } from "./dto/create-message.dto";
@@ -131,6 +132,8 @@ export class MessagesService {
         },
       },
     });
+
+    await markFirstResponse(this.prisma, conversationId);
 
     // Send through WhatsApp
     try {

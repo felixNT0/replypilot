@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import * as crypto from "crypto";
 import { Request, Response } from "express";
 import { PrismaService } from "../../../common/prisma/prisma.service";
+import { markFirstResponse } from "../../../common/sla/sla.util";
 import { AiService } from "../../ai/ai.service";
 import { BillingService } from "../../billing/billing.service";
 import { AutoRepliesService } from "../../auto-replies/auto-replies.service";
@@ -343,6 +344,8 @@ export class WebhooksService {
           sentAt,
         },
       });
+
+      await markFirstResponse(this.prisma, conversationId);
 
       await this.prisma.conversation.update({
         where: { id: conversationId },

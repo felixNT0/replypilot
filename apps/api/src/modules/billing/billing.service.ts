@@ -259,12 +259,6 @@ export class BillingService implements OnModuleInit {
       return { received: true, warning: "missing businessId" };
     }
 
-    const plan = sub.planKey
-      ? await this.prisma.subscriptionPlan.findUnique({
-          where: { key: sub.planKey },
-        })
-      : null;
-
     await this.applySubscriptionState({
       businessId,
       planKey: sub.planKey,

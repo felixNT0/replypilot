@@ -32,6 +32,8 @@ interface Conversation {
   };
   messages: Message[];
   lastCustomerMessageAt?: string;
+  sla?: { breached: boolean; responseSeconds: number | null };
+  typingById?: string | null;
 }
 
 interface InternalNote {
@@ -58,6 +60,9 @@ export default function InboxPage() {
   const [message, setMessage] = useState("");
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<Record<string, { userId: string; name?: string }>>({});
+  const [templates, setTemplates] = useState<{ id: string; name: string; content: string }[]>([]);
+  const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [notes, setNotes] = useState<InternalNote[]>([]);
   const [noteText, setNoteText] = useState("");
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -88,6 +93,17 @@ export default function InboxPage() {
       });
 
       // Listen for conversation updates
+      socket.on("conversation:typing", (data: { conversationId: string; userId: string; active: boolean }) => {
+        setTypingUsers((prev) => {
+          const next = { ...prev };
+          if (data.active) {
+            next[data.conversationId] = { userId: data.userId };
+          } else {
+            delete next[data.conversationId];
+          }
+          return next;
+        });
+      });
       socket.on("conversation-updated", (data) => {
         if (selectedConversation?.id === data.id) {
           setSelectedConversation(data);
@@ -99,6 +115,7 @@ export default function InboxPage() {
         socket.emit("leave-business", { businessId });
         socket.off("new-message");
         socket.off("conversation-updated");
+        socket.off("conversation:typing");
       };
     }
   }, [socket, businessId, selectedConversation]);
@@ -107,8 +124,12 @@ export default function InboxPage() {
     try {
       const businesses = await getBusinesses();
       if (businesses.length > 0) {
-        setBusinessId(businesses[0].id);
-        fetchConversations(businesses[0].id);
+        const bid = businesses[0].id;
+        setBusinessId(bid);
+        api.get<{ id: string; name: string; content: string }[]>(`/businesses/${bid}/templates`)
+          .then(setTemplates)
+          .catch(() => {});
+        fetchConversations(bid);
       }
     } catch (error) {
       console.error("Failed to fetch businesses:", error);
@@ -130,6 +151,7 @@ export default function InboxPage() {
   };
 
   const selectConversation = async (conversation: Conversation) => {
+    signalTyping(false);
     setSelectedConversation(conversation);
     setShowNotes(false);
     try {
@@ -190,8 +212,34 @@ export default function InboxPage() {
     }
   };
 
+  const lastTypingSignal = useRef(0);
+  const stopTypingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const signalTyping = (active: boolean) => {
+    if (!businessId || !selectedConversation) return;
+    api.post(
+      `/businesses/${businessId}/conversations/${selectedConversation.id}/typing`,
+      { active },
+    ).catch(() => {});
+  };
+
+  const handleComposerChange = (value: string) => {
+    setMessage(value);
+    if (!value.trim() || !selectedConversation) return;
+    const now = Date.now();
+    if (now - lastTypingSignal.current > 3000) {
+      lastTypingSignal.current = now;
+      signalTyping(true);
+    }
+    if (stopTypingTimer.current) clearTimeout(stopTypingTimer.current);
+    stopTypingTimer.current = setTimeout(() => signalTyping(false), 5000);
+  };
+
   const sendMessage = async () => {
     if (!selectedConversation || !message.trim() || !businessId) return;
+
+    signalTyping(false);
+    if (stopTypingTimer.current) clearTimeout(stopTypingTimer.current);
 
     try {
       await api.post<any>(
@@ -364,6 +412,12 @@ export default function InboxPage() {
                         <span className="font-medium text-whatsapp-gray dark:text-whatsapp-dark-text">
                           {conv.contact.name || conv.contact.whatsappNumber}
                         </span>
+                        <span className="flex items-center gap-1">
+                        {conv.sla?.breached && (
+                          <span className="text-xs px-2 py-1 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                            SLA
+                          </span>
+                        )}
                         <span
                           className={`text-xs px-2 py-1 rounded-full font-medium ${
                             conv.mode === "AI"
@@ -372,6 +426,7 @@ export default function InboxPage() {
                           }`}
                         >
                           {conv.mode}
+                        </span>
                         </span>
                       </div>
                       <div className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
@@ -396,7 +451,17 @@ export default function InboxPage() {
                       <p className="text-sm text-whatsapp-gray dark:text-whatsapp-dark-secondary-text">
                         Mode: {selectedConversation.mode} | Status:{" "}
                         {selectedConversation.status}
+                        {typingUsers[selectedConversation.id] && typingUsers[selectedConversation.id].userId !== user?.id && (
+                          <span className="ml-2 text-whatsapp-green-dark dark:text-whatsapp-green animate-pulse">
+                            · someone is replying…
+                          </span>
+                        )}
                       </p>
+                      {typingUsers[selectedConversation.id] && typingUsers[selectedConversation.id].userId !== user?.id && (
+                        <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+                          ⚠ Another agent appears to be composing a reply — coordinate to avoid duplicates.
+                        </p>
+                      )}
                     </div>
                     <div className="flex gap-2 items-center">
                       <button
@@ -523,6 +588,28 @@ export default function InboxPage() {
                     </div>
                   )}
 
+                  {showQuickReplies && templates.length > 0 && (
+                    <div className="px-4 pb-2 bg-whatsapp-white dark:bg-whatsapp-dark-card">
+                      <div className="border border-whatsapp-border dark:border-whatsapp-dark-border rounded-lg divide-y divide-whatsapp-border dark:divide-whatsapp-dark-border max-h-48 overflow-y-auto">
+                        {templates.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              setMessage(t.content);
+                              setShowQuickReplies(false);
+                            }}
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-whatsapp-light-gray dark:hover:bg-whatsapp-dark-hover text-whatsapp-gray dark:text-whatsapp-dark-text"
+                          >
+                            <span className="font-medium">{t.name}</span>
+                            <span className="block text-xs text-whatsapp-gray dark:text-whatsapp-dark-secondary-text truncate">
+                              {t.content}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="p-4 border-t border-whatsapp-border dark:border-whatsapp-dark-border bg-whatsapp-white dark:bg-whatsapp-dark-card">
                     <input
                       ref={fileInputRef}
@@ -532,6 +619,15 @@ export default function InboxPage() {
                       onChange={handleMediaUpload}
                     />
                     <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowQuickReplies(!showQuickReplies)}
+                        disabled={selectedConversation.mode === "AI"}
+                        title="Quick replies"
+                      >
+                        ⚡
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -545,7 +641,7 @@ export default function InboxPage() {
                       </Button>
                       <Input
                         value={message}
-                        onChange={(e) => setMessage(e.target.value)}
+                        onChange={(e) => handleComposerChange(e.target.value)}
                         placeholder="Type a message..."
                         onKeyPress={(e) => e.key === "Enter" && sendMessage()}
                         disabled={selectedConversation.mode === "AI"}

@@ -10,7 +10,10 @@ import { verifyBusinessAccess } from "../../common/access/business-access";
 export class ConversationsService {
   private readonly logger = new Logger(ConversationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly websocketsGateway: WebsocketsGateway,
+  ) {}
 
   async create(businessId: string, userId: string, dto: CreateConversationDto) {
     await this.verifyBusinessAccess(businessId, userId);
@@ -34,7 +37,7 @@ export class ConversationsService {
   async findByBusiness(businessId: string, userId: string) {
     await this.verifyBusinessAccess(businessId, userId);
 
-    return this.prisma.conversation.findMany({
+    const conversations = await this.prisma.conversation.findMany({
       where: { businessId, deletedAt: null },
       include: {
         contact: true,
@@ -58,6 +61,8 @@ export class ConversationsService {
       orderBy: { updatedAt: 'desc' },
       take: 200,
     });
+
+    return conversations.map((c) => this.withSla(c));
   }
 
   async findById(conversationId: string, businessId: string, userId: string) {
@@ -90,7 +95,32 @@ export class ConversationsService {
       throw new NotFoundException('Conversation not found');
     }
 
-    return conversation;
+    return this.withSla(conversation);
+  }
+
+  private withSla<T extends {
+    firstResponseAt: Date | null;
+    lastCustomerMessageAt: Date | null;
+    slaBreachedAt: Date | null;
+  }>(conv: T) {
+    const responseSeconds =
+      conv.firstResponseAt && conv.lastCustomerMessageAt
+        ? Math.max(
+            0,
+            Math.round(
+              (conv.firstResponseAt.getTime() -
+                conv.lastCustomerMessageAt.getTime()) /
+                1000,
+            ),
+          )
+        : null;
+    return {
+      ...conv,
+      sla: {
+        breached: !!conv.slaBreachedAt,
+        responseSeconds,
+      },
+    };
   }
 
   async update(conversationId: string, businessId: string, userId: string, dto: UpdateConversationDto) {
@@ -273,7 +303,32 @@ export class ConversationsService {
       throw new NotFoundException('Conversation not found');
     }
 
-    return conversation;
+    return this.withSla(conversation);
+  }
+
+  private withSla<T extends {
+    firstResponseAt: Date | null;
+    lastCustomerMessageAt: Date | null;
+    slaBreachedAt: Date | null;
+  }>(conv: T) {
+    const responseSeconds =
+      conv.firstResponseAt && conv.lastCustomerMessageAt
+        ? Math.max(
+            0,
+            Math.round(
+              (conv.firstResponseAt.getTime() -
+                conv.lastCustomerMessageAt.getTime()) /
+                1000,
+            ),
+          )
+        : null;
+    return {
+      ...conv,
+      sla: {
+        breached: !!conv.slaBreachedAt,
+        responseSeconds,
+      },
+    };
   }
 
   async softDelete(
@@ -298,6 +353,44 @@ export class ConversationsService {
 
     this.logger.log(`Conversation soft-deleted: ${conversationId}`);
     return { deleted: true };
+  }
+
+  async setTyping(
+    conversationId: string,
+    businessId: string,
+    userId: string,
+    active: boolean,
+  ) {
+    await this.verifyBusinessAccess(businessId, userId);
+
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, businessId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!conversation) {
+      throw new NotFoundException("Conversation not found");
+    }
+
+    if (active) {
+      await this.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { typingById: userId, typingAt: new Date() },
+      });
+    } else {
+      // Only clear if this user is the one typing
+      await this.prisma.conversation.updateMany({
+        where: { id: conversationId, typingById: userId },
+        data: { typingById: null, typingAt: null },
+      });
+    }
+
+    this.websocketsGateway.broadcastToBusiness(businessId, "conversation:typing", {
+      conversationId,
+      userId,
+      active,
+    });
+
+    return { ok: true };
   }
 
   private async verifyBusinessAccess(businessId: string, userId: string) {

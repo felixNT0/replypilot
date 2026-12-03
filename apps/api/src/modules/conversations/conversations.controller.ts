@@ -55,6 +55,22 @@ export class ConversationsController {
     return this.conversationsService.update(conversationId, businessId, userId, dto);
   }
 
+  @Post(':id/typing')
+  @ApiOperation({ summary: 'Signal typing state for collision detection' })
+  async typing(
+    @Param('businessId') businessId: string,
+    @Param('id') conversationId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: { active: boolean },
+  ) {
+    return this.conversationsService.setTyping(
+      conversationId,
+      businessId,
+      userId,
+      !!body?.active,
+    );
+  }
+
   @Post(':id/takeover')
   @ApiOperation({ summary: 'Take over conversation (human takeover)' })
   async takeover(

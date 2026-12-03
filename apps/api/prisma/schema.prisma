@@ -124,6 +124,7 @@ model User {
   businessMembers       BusinessMember[]
   sentMessages          Message[]
   assignedConversations Conversation[]   @relation("ConversationAssignment")
+  typingConversations   Conversation[]   @relation("ConversationTyping")
   internalNotes         InternalNote[]
 
   @@index([email])
@@ -136,6 +137,7 @@ model Business {
   industry    String?
   address     String?
   contactInfo String?
+  slaResponseMinutes Int      @default(15)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -245,6 +247,10 @@ model Conversation {
   lastCustomerMessageAt DateTime?
   humanTakeoverAt       DateTime?
   aiResumedAt           DateTime?
+  firstResponseAt       DateTime?
+  slaBreachedAt         DateTime?
+  typingById            String?
+  typingAt              DateTime?
   deletedAt             DateTime?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
@@ -254,6 +260,7 @@ model Conversation {
   messages      Message[]
   internalNotes InternalNote[]
   assignedTo    User?          @relation("ConversationAssignment", fields: [assignedToId], references: [id])
+  typingBy      User?          @relation("ConversationTyping", fields: [typingById], references: [id])
 
   @@index([businessId])
   @@index([businessId, status])
